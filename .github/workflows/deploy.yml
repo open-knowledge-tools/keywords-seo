@@ -20,7 +20,9 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -35,6 +37,7 @@ jobs:
         shell: bash
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
+
           if [[ "$REPO_NAME" == "${GITHUB_REPOSITORY_OWNER}.github.io" ]]; then
             echo "base_path=" >> "$GITHUB_OUTPUT"
           else
@@ -49,7 +52,15 @@ jobs:
             --base-url "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
             --base-path "${{ steps.site.outputs.base_path }}" \
             --output _site
+
           touch _site/.nojekyll
+
+      # Bing Webmaster verification file
+      - name: Copy webmaster verification file
+        run: |
+          if [ -f BingSiteAuth.xml ]; then
+            cp BingSiteAuth.xml _site/BingSiteAuth.xml
+          fi
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
