@@ -1,0 +1,2 @@
+Run: python build_site.py --base-url https://www.your-production-domain.com
+This generates absolute canonical URLs, hreflang links and sitemap.xml. Replace the example with your real production origin.
