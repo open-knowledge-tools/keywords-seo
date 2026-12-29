@@ -1,188 +1,167 @@
-# Visual Perception — 50 Operations SEO Website
+# Visual Perception — Video Operations & Scenario SEO Catalogue
 
-A static, multilingual catalogue website generated from the supplied `seo-data.json` (schema version 5). It includes pre-rendered HTML pages for every operation and locale, plus client-side navigation, search, dictionary filtering, category filtering and a light/dark theme.
+A static, multilingual reference website for the Visual Perception Common Media Foundation. It documents the 50 recorded-video operations, dictionary terms, technical scope, editor questions, and real-world workflow examples.
 
-## Included content
+> **Important product boundary:** this website is an informational catalogue. It does not accept media uploads or process, convert, encode, edit, analyse, or export video files. Do not describe it as a live online video-processing tool unless that functionality is separately shipped and verified in the VP application.
 
-- 50 operation records: `VID-001` through `VID-050`.
-- 127 dictionary entries with meanings, synonyms, search keys, common phrases and localized terms.
-- Four locale records: `en-IN`, `hi-IN`, `te-IN`, `ta-IN`.
-- All per-operation SEO fields, keyword candidates, sentence queries, FAQ questions, editor questions, scope boundaries, locale metadata, keyword-research fields and policy fields.
-- Complete original operation and dictionary records in expandable source-data sections.
-- Research methodology, research references, multilingual SEO rules, content template and metric-capture template.
+## What is included
 
-## Quick start
+- **50 operation records** — VID-001 through VID-050, preserving the original catalogue IDs and definitions.
+- **600 scenario-based search phrase candidates** — 12 per operation, in four real-world workflow groups with three natural-language searches per group.
+- **127 dictionary entries** — definitions, parts of speech, synonyms, search keys, common phrases and locale notes.
+- **Four locale structures** — English (India), Hindi, Telugu and Tamil.
+- **236 pre-rendered HTML pages** — 200 operation pages plus nine section pages for each of four locales.
+- **Custom 404 page**, responsive styling, client-side routing and on-site search.
+- **SEO files** — canonical URLs, hreflang (only for approved/indexable locales), `robots.txt`, `sitemap.xml`, page descriptions, social metadata, favicon and Open Graph image.
+- **Measurement guide** — explains Google Search Console, GitHub repository Traffic and optional consent-based Google Analytics 4.
 
-Use a local HTTP server. Do not open `index.html` directly using `file://`, because browser security blocks the JSON fetch used by global search.
+## Scenario phrase evidence status
 
-### Windows PowerShell
+The 600 phrases are editorially authored long-tail query candidates based on practical workflows. They are **not** observed user queries, search-volume estimates, keyword-difficulty scores, CPC values, ranking results or evidence of product demand. Do not relabel them as measured keywords.
+
+The four scenario groups per operation explain a use situation, provide three candidate natural-language searches, and give content guidance. Review each scenario with a video-processing subject-matter expert and, when possible, compare it with actual Search Console query data after launch.
+
+## Project structure
+
+```text
+keywords-seo/
+├── index.html                 # English landing page
+├── 404.html                  # Generated custom GitHub Pages 404 page
+├── app.js                    # Router, search, filters, theme and optional analytics
+├── styles.css                # Responsive design system
+├── site-config.js             # Optional GA4 ID; blank by default
+├── build_site.py              # Pre-renders all static pages
+├── robots.txt                 # Sitemap line added on production build
+├── sitemap.xml                # Generated when --base-url is configured
+├── assets/
+│   ├── favicon.svg
+│   └── og-image.png
+├── data/
+│   └── seo-data.json          # Authoritative operation and SEO content
+├── .github/workflows/
+│   └── deploy.yml             # GitHub Actions deployment
+├── operations/                # Generated operation index
+├── dictionary/                # Generated glossary
+├── scenarios/                 # Generated scenario explorer
+├── measurement/               # Generated measurement guide
+├── research/                  # SEO research source inventory
+├── methodology/               # Publishing and localization rules
+├── about/                     # Editorial policy and site scope
+├── privacy/                   # Privacy and optional analytics notice
+├── en-in/                     # English operation pages
+├── hi-in/                     # Hindi locale pages (draft/noindex until reviewed)
+├── te-in/                     # Telugu locale pages (draft/noindex until reviewed)
+└── ta-in/                     # Tamil locale pages (draft/noindex until reviewed)
+```
+
+Generated pages are rebuilt by `build_site.py`; edit the source JSON, builder, CSS or JavaScript, not an individual generated `index.html`, unless you intend to make a temporary manual-only change.
+
+## Run locally on Windows
+
+Requirements: Python 3. No Node.js, npm, database or build framework is required.
 
 ```powershell
-cd path\to\VP-SEO-Website
+cd C:\path\to\keywords-seo
+py build_site.py
 py -m http.server 8000
 ```
 
-### macOS / Linux
+Open `http://localhost:8000/`. Use a local HTTP server instead of double-clicking `index.html`, because the site search loads `data/seo-data.json` using `fetch()`.
 
-```bash
-cd /path/to/VP-SEO-Website
-python3 -m http.server 8000
-```
+## Build for the current GitHub Project Pages repository
 
-Open `http://localhost:8000/`.
-
-## URL routing
-
-Every page is generated as a real directory `index.html`. The site does not depend on a catch-all SPA rewrite to serve operation pages. The JavaScript router enhances internal navigation using the History API and fetches the corresponding pre-rendered HTML. If JavaScript navigation is unavailable, normal anchor navigation still works.
-
-Examples:
-
-- `/` — English (India) home
-- `/operations/` — all 50 operations
-- `/dictionary/` — complete dictionary
-- `/research/` — research methods and sources
-- `/methodology/` — multilingual SEO and content standards
-- `/en-in/tools/video/video-metadata-and-stream-inspection/` — an English operation page
-- `/hi-in/tools/video/video-metadata-and-stream-inspection/` — Hindi operation page
-- `/te-in/tools/video/video-metadata-and-stream-inspection/` — Telugu operation page
-- `/ta-in/tools/video/video-metadata-and-stream-inspection/` — Tamil operation page
-
-Actual operation slugs are sourced from `seo-data.json`; examples above illustrate the route structure.
-
-## Build or rebuild the website
-
-The `build_site.py` script reads `data/seo-data.json` and regenerates all page HTML, copies the runtime assets and writes `robots.txt`.
-
-```bash
-python build_site.py
-```
-
-The builder validates that the data contains exactly 50 unique operation IDs, 127 dictionary entries and all four locale records for every operation.
-
-## Production SEO configuration — required
-
-The production domain was not supplied, so this package does **not** invent a canonical domain. Before publishing, rebuild with the actual site origin (scheme + host only; do not include a subdirectory):
-
-```bash
-python build_site.py --base-url https://www.your-real-domain.com
-```
-
-This generates:
-
-- Absolute, self-referencing canonical URLs.
-- Absolute `hreflang` alternates for approved/indexable locale versions.
-- `x-default` alternates.
-- `sitemap.xml` with absolute URLs and localized alternate annotations.
-- A `robots.txt` sitemap directive.
-
-Do not submit the sitemap until the real production domain and deployment paths are correct. If the site is hosted below a URL subdirectory, adapt the builder's root-path strategy before deploying; the current configuration intentionally assumes domain-root hosting.
-
-## Multilingual publishing gate
-
-The source JSON marks the non-English operation text as `machine_draft_requires_native_and_technical_review`. Accordingly, Hindi, Telugu and Tamil pages are generated for review and navigation, but carry `noindex,follow` and are excluded from the sitemap and hreflang alternates until their translations are approved.
-
-After native-language and technical review, update the relevant `translationStatus` values in `data/seo-data.json` to an explicit approved value (for example `native_and_technical_reviewed`), then rebuild. Do not change the status merely to force indexing; the review must actually be completed. Check that page title, meta description, H1, search phrases, FAQs, dictionary terms and user-facing technical explanations are linguistically accurate.
-
-## Search-engine considerations implemented
-
-- Complete static HTML is served at each operation URL; the page content is not dependent on JavaScript rendering.
-- Unique title and meta description values are sourced from the operation's locale record.
-- Semantic H1/H2/H3 structure, descriptive internal links, breadcrumbs and responsive layout.
-- Configurable canonical URLs, hreflang alternates, XML sitemap and robots.txt.
-- Search phrases and FAQ questions are visible as page content. FAQPage rich-result structured data is deliberately not emitted: Google removed documentation for the FAQ rich result in June 2026.
-- Only BreadcrumbList JSON-LD is emitted when a production base URL is configured. No fake review ratings, pricing or unsupported SoftwareApplication claims are added.
-- No keyword volume, CPC, difficulty, intent or ranking metrics are fabricated. Null values remain null in the source dataset.
-- No keyword stuffing or hidden keyword blocks are used.
-- Original operation boundaries and exclusions are displayed to avoid promising features not established by the source.
-
-## Technical notes
-
-- Vanilla HTML, CSS and JavaScript; Python is used only to pre-render static pages.
-- No framework, database, build dependency or third-party runtime package is required.
-- `app.js` provides same-origin routing, Back/Forward support, keyword/dictionary search, category filters, dictionary filtering and theme toggle.
-- `data/seo-data.json` is the authoritative source. Edit it and run `build_site.py` to refresh the pages.
-- This is a content catalogue / SEO frontend. It does not implement actual video processing or claim that the 50 operations are executable in the VP product.
-
-## Files
-
-- `index.html` — English homepage and starting point.
-- `app.js` — client-side router and interactive features.
-- `styles.css` — responsive visual system.
-- `data/seo-data.json` — original SEO and multilingual source data.
-- `build_site.py` — static page generator.
-- `robots.txt` — crawler access rules; production Sitemap line is added by a base-URL build.
-- `SITEMAP-SETUP.txt` — production domain configuration reminder when no base URL was provided.
-- `en-in/`, `hi-in/`, `te-in/`, `ta-in/` and other route folders — pre-rendered pages.
-
-## Go-live checklist
-
-1. Confirm that all actual operation capabilities, accepted formats, limits, output behaviour and privacy/storage claims match the VP implementation.
-2. Complete and approve translations before changing any locale's `translationStatus` away from its review-required value.
-3. Rebuild with the production origin and deploy the generated directory at the domain root over HTTPS.
-4. Verify robots.txt, canonical URLs, hreflang alternates, sitemap locations and HTTP status codes on the deployed host.
-5. Verify domain ownership in Google Search Console and Bing Webmaster Tools, submit the sitemap and inspect representative English and approved localized URLs.
-6. Test page rendering and mobile usability; measure Core Web Vitals and fix performance issues on real hosting.
-7. Validate BreadcrumbList structured data and rendered HTML. Do not add structured data for features, ratings, pricing or review claims that are not genuinely present.
-8. Import dated country/language keyword metrics from the chosen SEO tool. Preserve source, database, date checked, match type and nulls for unavailable values.
-
-## Deploy to GitHub Pages (Project Pages and User Pages supported)
-
-The GitHub Actions workflow detects the repository type automatically:
-
-- **Project Pages** repository such as `open-knowledge-tools/keywords-seo`: automatically builds URLs with `/keywords-seo/` as the base path.
-- **User Pages** repository such as `open-knowledge-tools/open-knowledge-tools.github.io`: automatically uses the domain root with no repository subpath.
-
-The current deployment target from the provided URL is:
+The current deployment URL is:
 
 `https://open-knowledge-tools.github.io/keywords-seo/`
 
-### One-time GitHub configuration
-
-1. Push this project to the existing repository `open-knowledge-tools/keywords-seo` on the `main` branch.
-2. Open the repository's **Settings → Pages**.
-3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. Open the **Actions** tab and run or monitor **Build and deploy Visual Perception SEO site**.
-5. After the workflow succeeds, open `https://open-knowledge-tools.github.io/keywords-seo/`.
-
-The workflow reads the repository name from GitHub's environment. It derives `/keywords-seo` for a project repository and no prefix for a user-site repository. You do not have to hardcode the repository name in the workflow.
-
-### Windows commands to update the existing repository
-
-Extract the ZIP, open PowerShell in the `vp_seo_site` folder, then run:
-
-```powershell
-git status
-git add .
-git commit -m "Fix GitHub Pages project base path"
-git push origin main
-```
-
-If you extracted the corrected package into a new folder rather than updating your existing Git working copy, copy the new files over the repository's working folder first. Preserve `.git` so the existing remote and branch configuration remain intact. If this is a fresh local checkout, clone the existing repository first:
-
-```powershell
-git clone https://github.com/open-knowledge-tools/keywords-seo.git
-```
-
-Then replace its tracked website source files with the corrected package contents and commit/push.
-
-### Local testing with the GitHub Project Pages path
-
-The default local preview runs at the root (`http://localhost:8000/`). To test the exact `/keywords-seo/` path locally, generate to `_site`, copy the build into a subfolder, then serve the preview root:
+To reproduce this build locally:
 
 ```powershell
 py build_site.py --base-url https://open-knowledge-tools.github.io --base-path /keywords-seo --output _site
-New-Item -ItemType Directory -Force _preview/keywords-seo | Out-Null
-Copy-Item _site/* _preview/keywords-seo/ -Recurse -Force
-py -m http.server 8000 --directory _preview
 ```
 
-Open `http://localhost:8000/keywords-seo/`.
+The generated HTML, static asset links, JSON fetch path, canonical URLs, hreflang URLs and sitemap include `/keywords-seo/` correctly.
 
-### SEO URLs on Project Pages
+## GitHub Pages deployment
 
-For the current project deployment, generated canonical URLs, hreflang alternates and sitemap entries include the repository subpath. The sitemap will be:
+The workflow at `.github/workflows/deploy.yml` detects User Pages versus Project Pages automatically. For this repository it derives `/keywords-seo` as the base path and builds the static pages into `_site`.
 
-`https://open-knowledge-tools.github.io/keywords-seo/sitemap.xml`
+1. Commit the website source files to the `main` branch of `open-knowledge-tools/keywords-seo`.
+2. On GitHub, open **Settings → Pages** and select **GitHub Actions** as the deployment source.
+3. Push a commit to `main` or manually run the workflow from the Actions tab.
+4. Confirm the deployment action completed successfully.
+5. Check the deployed homepage, at least one operation page, `styles.css`, `app.js`, `data/seo-data.json`, `robots.txt`, `sitemap.xml` and `404.html`.
 
-The workflow writes the correct `Sitemap:` directive into the deployed `robots.txt`. Verify the deployed sitemap and canonical URLs after Actions completes.
+Typical update:
 
+```powershell
+git add .
+git commit -m "Update VP operation scenario content"
+git push origin main
+```
+
+## Search-engine setup and validation
+
+1. Verify `https://open-knowledge-tools.github.io/keywords-seo/` in Google Search Console. Use a supported verification method for the property.
+2. Submit `https://open-knowledge-tools.github.io/keywords-seo/sitemap.xml` in Search Console.
+3. Inspect the homepage and a representative operation URL with URL Inspection. Review canonical selection, indexability and rendered HTML.
+4. Monitor **Performance → Search results → Queries** and **Pages**. Record impressions, clicks, CTR, average position, country and device with the chosen date range.
+5. Review indexing and page-experience reports. A submitted sitemap helps discovery but does not guarantee crawling, indexing or ranking.
+6. Use actual queries from Search Console to improve titles, definitions, examples and FAQs. Do not add pages just to repeat variations of the same phrase.
+
+## Measurement: distinguish search results from website usage
+
+### Google Search Console
+
+Use Search Console to measure Google Search visibility: search queries, impressions, clicks, CTR, average position, and performance by page, country, device and date (subject to Search Console reporting and privacy aggregation).
+
+### GitHub Insights → Traffic
+
+GitHub's Traffic tab is **repository-level** data. GitHub documents views/unique visitors, referrers and popular content over a rolling 14-day window. It is not a complete web analytics report for sessions on the GitHub Pages site, and its visitor figures must not be presented as exact site sessions.
+
+### Optional Google Analytics 4
+
+The project contains an opt-in, consent-gated GA4 integration. It is disabled unless a valid Measurement ID is configured, and the visitor grants optional analytics consent.
+
+1. Create a GA4 web data stream for the published domain.
+2. Open `site-config.js` and enter the web stream ID in `googleAnalyticsMeasurementId` (format `G-XXXXXXXXXX`).
+3. Review and update the privacy notice for the hosting context, analytics settings and applicable legal requirements before enabling it.
+4. Commit and deploy. The consent prompt appears when a valid ID is configured and the visitor has no saved choice.
+5. Use the privacy page's **Review analytics preference** button to reopen the choice. Visitors can decline; the analytics tag is not loaded unless consent is granted.
+6. Test page views in the GA4 Realtime report after giving consent.
+
+Do not add measurement IDs, cookies, trackers or personal-data collection without reviewing applicable privacy rules and the site's notice. Search Console and GitHub repository Traffic do not require adding a visitor analytics script to these pages.
+
+## Content editing guidance
+
+- The authoritative data file is `data/seo-data.json`.
+- Each operation must retain its `VID-001`–`VID-050` ID and its technical scope.
+- Every operation must contain exactly four scenario groups with three phrases each (12 total). The builder validates 600 phrases across 50 operations and fails if a group is missing.
+- Keep scenario titles, when-useful descriptions and query phrases specific to the operation. Avoid reusing the same generic examples across every operation.
+- Label all unmeasured phrases as candidates. Populate metrics only from dated, real reports and record the provider, country database, language, date, match type and metric definition.
+- Do not claim support for a codec, container, file-size limit, speed, privacy property, output quality, cost or capability until verified in the current shipped implementation.
+- FAQs are displayed as questions where answers are not in the source. Write and publish an answer only after technical review. Do not add FAQ structured data merely to seek a rich result.
+- Keep each operation page useful to a reader: explain when to use the operation, its boundary, required input facts, relevant settings, expected output characteristics, failure modes and when another operation is needed.
+
+## Multilingual publishing gate
+
+English (India) is the currently indexable language. Hindi, Telugu and Tamil pages are retained as drafts and carry `noindex` until native-language and media-technical reviewers approve the translations. The current scenario phrases are English; do not index a translated-language page while its search phrases and body remain untranslated or unreviewed. After review, update the appropriate locale records and translation status, rebuild, and verify hreflang and sitemap output.
+
+## SEO and product truth
+
+- The website is a reference catalogue, not a functioning video editor or processor.
+- Do not use misleading “upload now”, “convert online”, “free video converter” or similar service language unless the web property really provides that service.
+- Avoid keyword stuffing, doorway pages, duplicated pages and mass-generated pages with no added value.
+- Use natural language in titles, headings and body copy; the scenario phrases are prompts for helpful examples, not a list to paste repeatedly.
+- The generator outputs `WebPage`/`BreadcrumbList`-appropriate metadata only. Add additional structured data only when the page genuinely meets the relevant schema requirements.
+- Ranking is not guaranteed. Search engines determine crawling, indexing and rankings independently.
+
+## Key files
+
+- `data/seo-data.json` — operation, keyword, question, glossary, locale and scenario source data.
+- `build_site.py` — generator, URL prefixing, page metadata, sitemap and custom 404.
+- `app.js` — navigation, dictionary and operation search, filters, theme, optional analytics consent.
+- `styles.css` — visual design and responsive layouts.
+- `site-config.js` — optional analytics configuration.
+- `assets/og-image.png` — social-sharing image.
+- `.github/workflows/deploy.yml` — automated GitHub Pages build and deployment.

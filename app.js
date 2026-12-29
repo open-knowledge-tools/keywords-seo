@@ -7,6 +7,62 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   let sourceDataPromise;
+  let analyticsInitialized = false;
+
+  function configuredAnalyticsId() {
+    const id = window.VP_SITE_CONFIG?.analytics?.googleAnalyticsMeasurementId || '';
+    return /^G-[A-Z0-9]+$/i.test(id) ? id : '';
+  }
+
+  function analyticsConsent() {
+    try { return localStorage.getItem('vp-analytics-consent') || 'unset'; }
+    catch (_) { return 'unset'; }
+  }
+
+  function trackPageView() {
+    const id = configuredAnalyticsId();
+    if (!id || analyticsConsent() !== 'granted' || typeof window.gtag !== 'function') return;
+    window.gtag('event', 'page_view', {
+      page_title: document.title,
+      page_location: window.location.href,
+      page_path: window.location.pathname + window.location.search
+    });
+  }
+
+  function startOptionalAnalytics() {
+    const id = configuredAnalyticsId();
+    if (!id || analyticsConsent() !== 'granted' || analyticsInitialized) return;
+    analyticsInitialized = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ window.dataLayer.push(arguments); };
+    window.gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    window.gtag('js', new Date());
+    window.gtag('consent', 'update', { analytics_storage: 'granted' });
+    window.gtag('config', id, { send_page_view: false });
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+    script.onerror = () => { analyticsInitialized = false; };
+    document.head.appendChild(script);
+    trackPageView();
+  }
+
+  function setupAnalyticsConsent() {
+    const id = configuredAnalyticsId();
+    const banner = $('#analytics-consent');
+    if (!id || !banner) return;
+    const consent = analyticsConsent();
+    if (consent === 'granted') startOptionalAnalytics();
+    else if (consent === 'unset') banner.hidden = false;
+  }
+
+  function saveAnalyticsConsent(value) {
+    try { localStorage.setItem('vp-analytics-consent', value); } catch (_) { /* Storage may be disabled. */ }
+    const banner = $('#analytics-consent');
+    if (banner) banner.hidden = true;
+    if (typeof window.gtag === 'function') window.gtag('consent', 'update', { analytics_storage: value === 'granted' ? 'granted' : 'denied' });
+    if (value === 'granted') startOptionalAnalytics();
+  }
 
   // The same build supports domain-root hosting and GitHub Project Pages
   // (for example /keywords-seo/). The generator writes this value into each page.
@@ -90,6 +146,7 @@
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
       document.dispatchEvent(new CustomEvent('vp:pagechange'));
+      trackPageView();
     } catch (error) {
       // Real navigation is the robust fallback when the host does not permit fetch routing.
       window.location.assign(safe.href);
@@ -154,14 +211,25 @@
       const data = await loadData();
       const locale = currentLocale();
       const matches = [];
+      const stopWords = new Set(['the','and','for','with','from','that','this','what','when','where','how','can','could','does','will','into','your','you','are','was','use','using']);
+      const tokens = q.split(/\s+/).map(token => token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')).filter(token => token.length > 2 && !stopWords.has(token));
+      const scoreText = (haystack, exactLabel = '') => {
+        if (haystack.includes(q)) return exactLabel.toLowerCase() === q ? 100 : (exactLabel.toLowerCase().startsWith(q) ? 80 : 55);
+        if (!tokens.length) return 0;
+        const matched = tokens.filter(token => haystack.includes(token)).length;
+        if (matched === tokens.length) return 34 + matched;
+        return matched >= 2 && matched / tokens.length >= 0.65 ? 16 + matched : 0;
+      };
       for (const op of data.operations || []) {
+        const title = op.locales?.[locale]?.displayName || op.name;
         const haystack = flatten({ id: op.id, name: op.name, category: op.category, seo: op.seo, editorQuestions: op.editorQuestions, locale: op.locales }).toLocaleLowerCase();
-        const score = haystack.includes(q) ? (op.id.toLowerCase() === q ? 100 : haystack.startsWith(q) ? 80 : 30) : 0;
-        if (score) matches.push({ score, type: 'operation', title: op.locales?.[locale]?.displayName || op.name, subtitle: `${op.id} · ${op.category} · ${op.locales?.[locale]?.primaryKeyword || op.seo?.primaryKeyword || ''}`, href: operationUrl(op, locale) });
+        const score = op.id.toLowerCase() === q ? 100 : scoreText(haystack, title);
+        if (score) matches.push({ score, type: 'operation', title, subtitle: `${op.id} · ${op.category} · ${(op.seo?.realWorldScenarioKeywords?.groups || []).length} workflows · ${(op.seo?.realWorldScenarioKeywords?.phraseCount || 0)} search phrases`, href: operationUrl(op, locale) });
       }
       for (const [key, item] of Object.entries(data.dictionary || {})) {
         const haystack = flatten(item).toLocaleLowerCase();
-        if (haystack.includes(q)) matches.push({ score: haystack.startsWith(q) ? 60 : 20, type: 'dictionary', title: item.term || key, subtitle: `Dictionary · ${(item.synonyms || []).slice(0, 4).join(', ')}`, href: dictionaryUrl(locale, key) });
+        const score = scoreText(haystack, item.term || key);
+        if (score) matches.push({ score, type: 'dictionary', title: item.term || key, subtitle: `Dictionary · ${(item.synonyms || []).slice(0, 4).join(', ')}`, href: dictionaryUrl(locale, key) });
       }
       matches.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
       const results = matches.slice(0, 10);
@@ -190,6 +258,18 @@
       document.documentElement.dataset.theme = next;
       try { localStorage.setItem('vp-theme', next); } catch (_) { /* Storage may be disabled. */ }
       theme.setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    });
+
+    const analyticsAccept = $('#analytics-accept');
+    if (analyticsAccept) analyticsAccept.addEventListener('click', () => saveAnalyticsConsent('granted'));
+    const analyticsDeny = $('#analytics-deny');
+    if (analyticsDeny) analyticsDeny.addEventListener('click', () => saveAnalyticsConsent('denied'));
+    const analyticsPreferences = $('#analytics-preferences');
+    if (analyticsPreferences) analyticsPreferences.addEventListener('click', () => {
+      try { localStorage.removeItem('vp-analytics-consent'); } catch (_) { /* Storage may be disabled. */ }
+      if (typeof window.gtag === 'function') window.gtag('consent', 'update', { analytics_storage: 'denied' });
+      const banner = $('#analytics-consent');
+      if (banner && configuredAnalyticsId()) banner.hidden = false;
     });
 
     const menu = $('#menu-toggle');
@@ -240,6 +320,7 @@
     if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.dataset.theme = savedTheme;
   } catch (_) { /* Storage may be disabled. */ }
 
+  setupAnalyticsConsent();
   bindPageControls();
   document.addEventListener('vp:pagechange', bindPageControls);
 })();
