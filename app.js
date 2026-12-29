@@ -1,4 +1,4 @@
-/* Visual Perception SEO catalogue: lightweight client-side navigation and search.
+/* Media Operations Guide: lightweight client-side navigation and search.
  * Every operation page is also emitted as complete static HTML for crawler access.
  */
 (() => {
@@ -10,12 +10,12 @@
   let analyticsInitialized = false;
 
   function configuredAnalyticsId() {
-    const id = window.VP_SITE_CONFIG?.analytics?.googleAnalyticsMeasurementId || '';
+    const id = window.MEDIA_GUIDE_CONFIG?.analytics?.googleAnalyticsMeasurementId || '';
     return /^G-[A-Z0-9]+$/i.test(id) ? id : '';
   }
 
   function analyticsConsent() {
-    try { return localStorage.getItem('vp-analytics-consent') || 'unset'; }
+    try { return localStorage.getItem('media-guide-analytics-consent') || 'unset'; }
     catch (_) { return 'unset'; }
   }
 
@@ -57,7 +57,7 @@
   }
 
   function saveAnalyticsConsent(value) {
-    try { localStorage.setItem('vp-analytics-consent', value); } catch (_) { /* Storage may be disabled. */ }
+    try { localStorage.setItem('media-guide-analytics-consent', value); } catch (_) { /* Storage may be disabled. */ }
     const banner = $('#analytics-consent');
     if (banner) banner.hidden = true;
     if (typeof window.gtag === 'function') window.gtag('consent', 'update', { analytics_storage: value === 'granted' ? 'granted' : 'denied' });
@@ -66,7 +66,7 @@
 
   // The same build supports domain-root hosting and GitHub Project Pages
   // (for example /keywords-seo/). The generator writes this value into each page.
-  const BASE_PATH = ($('meta[name="vp-base-path"]')?.content || '').replace(/\/$/, '');
+  const BASE_PATH = ($('meta[name="site-base-path"]')?.content || '').replace(/\/$/, '');
 
   function withBasePath(path) {
     if (!path || typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return path;
@@ -89,7 +89,7 @@
 
   function updateHeadFrom(nextDoc) {
     const nextHead = nextDoc.head;
-    document.title = nextDoc.title || 'Visual Perception';
+    document.title = nextDoc.title || 'Media Operations Guide';
     document.documentElement.lang = nextDoc.documentElement.lang || 'en-IN';
     // Replace page-specific SEO and social metadata on client-side route changes.
     const pageMetaSelector = 'meta[name="description"], meta[name="robots"], meta[name^="twitter:"], meta[property^="og:"]';
@@ -118,7 +118,7 @@
     }
     try {
       const response = await fetch(safe.pathname + safe.search, {
-        headers: { 'X-Requested-With': 'VP-Site-Router' },
+        headers: { 'X-Requested-With': 'Media-Guide-Router' },
         credentials: 'same-origin'
       });
       if (!response.ok) throw new Error(`Route returned ${response.status}`);
@@ -145,7 +145,7 @@
       } else {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
-      document.dispatchEvent(new CustomEvent('vp:pagechange'));
+      document.dispatchEvent(new CustomEvent('media-guide:pagechange'));
       trackPageView();
     } catch (error) {
       // Real navigation is the robust fallback when the host does not permit fetch routing.
@@ -206,7 +206,7 @@
     const q = query.trim().toLocaleLowerCase();
     if (!q) { closeSearch(); return; }
     panel.hidden = false;
-    panel.innerHTML = '<div class="search-status">Searching the operation catalogue…</div>';
+    panel.innerHTML = '<div class="search-status">Searching task guides and technical terms…</div>';
     try {
       const data = await loadData();
       const locale = currentLocale();
@@ -222,9 +222,9 @@
       };
       for (const op of data.operations || []) {
         const title = op.locales?.[locale]?.displayName || op.name;
-        const haystack = flatten({ id: op.id, name: op.name, category: op.category, seo: op.seo, editorQuestions: op.editorQuestions, locale: op.locales }).toLocaleLowerCase();
-        const score = op.id.toLowerCase() === q ? 100 : scoreText(haystack, title);
-        if (score) matches.push({ score, type: 'operation', title, subtitle: `${op.id} · ${op.category} · ${(op.seo?.realWorldScenarioKeywords?.groups || []).length} workflows · ${(op.seo?.realWorldScenarioKeywords?.phraseCount || 0)} search phrases`, href: operationUrl(op, locale) });
+        const haystack = flatten({ name: op.name, category: op.category, seo: op.seo, editorQuestions: op.editorQuestions, locale: op.locales }).toLocaleLowerCase();
+        const score = scoreText(haystack, title);
+        if (score) matches.push({ score, type: 'operation', title, subtitle: `${op.category} · ${(op.seo?.realWorldScenarioKeywords?.groups || []).length} workflows · ${(op.seo?.realWorldScenarioKeywords?.phraseCount || 0)} examples`, href: operationUrl(op, locale) });
       }
       for (const [key, item] of Object.entries(data.dictionary || {})) {
         const haystack = flatten(item).toLocaleLowerCase();
@@ -233,7 +233,7 @@
       }
       matches.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
       const results = matches.slice(0, 10);
-      panel.innerHTML = results.length ? results.map(item => `<a class="search-result" data-route href="${escapeHtml(item.href)}"><span class="search-result-type">${escapeHtml(item.type)}</span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.subtitle)}</small></a>`).join('') : '<div class="search-status">No matching operations or dictionary terms. Try a different phrase.</div>';
+      panel.innerHTML = results.length ? results.map(item => `<a class="search-result" data-route href="${escapeHtml(item.href)}"><span class="search-result-type">${escapeHtml(item.type)}</span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.subtitle)}</small></a>`).join('') : '<div class="search-status">No matching guides or terms. Try describing the task in a different way.</div>';
     } catch (_) {
       panel.innerHTML = '<div class="search-status">Search data is unavailable. Open the site through a local or production web server and try again.</div>';
     }
@@ -256,7 +256,7 @@
     if (theme) theme.addEventListener('click', () => {
       const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('vp-theme', next); } catch (_) { /* Storage may be disabled. */ }
+      try { localStorage.setItem('media-guide-theme', next); } catch (_) { /* Storage may be disabled. */ }
       theme.setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
     });
 
@@ -266,7 +266,7 @@
     if (analyticsDeny) analyticsDeny.addEventListener('click', () => saveAnalyticsConsent('denied'));
     const analyticsPreferences = $('#analytics-preferences');
     if (analyticsPreferences) analyticsPreferences.addEventListener('click', () => {
-      try { localStorage.removeItem('vp-analytics-consent'); } catch (_) { /* Storage may be disabled. */ }
+      try { localStorage.removeItem('media-guide-analytics-consent'); } catch (_) { /* Storage may be disabled. */ }
       if (typeof window.gtag === 'function') window.gtag('consent', 'update', { analytics_storage: 'denied' });
       const banner = $('#analytics-consent');
       if (banner && configuredAnalyticsId()) banner.hidden = false;
@@ -316,11 +316,11 @@
   });
 
   try {
-    const savedTheme = localStorage.getItem('vp-theme');
+    const savedTheme = localStorage.getItem('media-guide-theme');
     if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.dataset.theme = savedTheme;
   } catch (_) { /* Storage may be disabled. */ }
 
   setupAnalyticsConsent();
   bindPageControls();
-  document.addEventListener('vp:pagechange', bindPageControls);
+  document.addEventListener('media-guide:pagechange', bindPageControls);
 })();

@@ -1,2 +1,13 @@
-Run: python build_site.py --base-url https://www.your-production-domain.com
-This generates absolute canonical URLs, hreflang links and sitemap.xml. Replace the example with your real production origin.
+SITEMAP AND SEARCH ENGINE SETUP
+
+Production sitemap:
+https://open-knowledge-tools.github.io/keywords-seo/sitemap.xml
+
+robots.txt:
+https://open-knowledge-tools.github.io/keywords-seo/robots.txt
+
+Google Search Console property:
+https://open-knowledge-tools.github.io/keywords-seo/
+
+Submit the relative sitemap path `sitemap.xml` in Search Console after verifying site ownership.
+Sitemap submission helps discovery; it does not guarantee indexing or ranking.

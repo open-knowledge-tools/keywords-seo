@@ -1,4 +1,4 @@
-name: Build and deploy Visual Perception SEO site
+name: Build and deploy Media Operations Guide
 
 on:
   push:

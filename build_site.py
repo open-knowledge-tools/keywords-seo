@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a pre-rendered, multilingual Visual Perception SEO site from seo-data.json.
+"""Build a pre-rendered, multilingual Media Operations Guide from seo-data.json.
 
 Usage:
   python build_site.py
@@ -11,6 +11,7 @@ No keyword metrics are invented; source nulls remain null in the source JSON and
 """
 from __future__ import annotations
 import argparse, html, json, os, re, shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -18,6 +19,9 @@ ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "seo-data.json"
 BASE_PATH = ""  # URL prefix for GitHub Project Pages, e.g. "/keywords-seo"
 SITE_BASE_URL = ""  # Absolute deployed site URL including Project Pages subpath
+SITE_NAME = "Media Operations Guide"
+BUILD_TIMESTAMP = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+BUILD_DATE_LABEL = datetime.now(timezone.utc).strftime("%d %b %Y")
 
 # Google Tag Manager current manual web-container snippet. This is injected
 # exactly once into every generated document, immediately after opening <head>.
@@ -138,8 +142,9 @@ def meta_head(title, description, canonical, alternates, locale, jsonld, noindex
     items = [f'<title>{e(title)}</title>', f'<meta name="description" content="{e(description)}">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
              ('<meta name="robots" content="noindex,follow">' if noindex else '<meta name="robots" content="index,follow">'),
-             '<meta charset="utf-8">', '<meta name="theme-color" content="#10213a">',
-             f'<meta property="og:type" content="website"><meta property="og:locale" content="{e(locale.replace('-', '_'))}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">',
+             '<meta charset="utf-8">', '<meta name="theme-color" content="#102a43">',
+             f'<meta property="og:site_name" content="{e(SITE_NAME)}"><meta property="og:type" content="website"><meta property="og:locale" content="{e(locale.replace('-', '_'))}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">',
+             f'<meta name="last-modified" content="{e(BUILD_TIMESTAMP)}">',
              f'<meta name="twitter:card" content="summary"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(description)}">']
     if canonical: items.append(f'<meta property="og:url" content="{e(canonical)}">')
     if canonical: items.append(f'<link rel="canonical" href="{e(canonical)}">')
@@ -160,34 +165,32 @@ def breadcrumb_jsonld(base, crumbs):
 
 
 def shared_header(locale, current_path, route_map):
-    route_json = json.dumps(route_map, ensure_ascii=False).replace('"','&quot;')
     locale_options = []
-    for code, name in LOCALE_NAMES.items():
+    for code, label in LOCALE_NAMES.items():
         target = route_map.get(code) or page_routes(code)["home"]
-        sel = " selected" if code == locale else ""
-        locale_options.append(f'<option value="{e(target)}"{sel}>{e(name)}</option>')
+        selected = " selected" if code == locale else ""
+        locale_options.append(f'<option value="{e(target)}"{selected}>{e(label)}</option>')
+
     nav = [
-        ("Home", route_map.get("home", page_routes(locale)["home"]), "home"),
-        ("50 Operations", page_routes(locale)["operations"], "operations"),
-        ("Scenarios", page_routes(locale)["scenarios"], "scenarios"),
-        ("Dictionary", page_routes(locale)["dictionary"], "dictionary"),
-        ("Research", page_routes(locale)["research"], "research"),
-        ("Methodology", page_routes(locale)["methodology"], "methodology"),
+        ("Explore tasks", page_routes(locale)["operations"]),
+        ("Use cases", page_routes(locale)["scenarios"]),
+        ("Dictionary", page_routes(locale)["dictionary"]),
+        ("Research", page_routes(locale)["research"]),
+        ("About", page_routes(locale)["about"]),
     ]
-    nav_html = ''.join(f'<a href="{e(url)}" data-route class="nav-link">{e(label)}</a>' for label,url,_ in nav)
+    nav_html = "".join(
+        f'<a href="{e(url)}" data-route class="nav-link">{e(label)}</a>'
+        for label, url in nav
+    )
     return f'''<a class="skip-link" href="#page-content">Skip to content</a>
 <header class="site-header"><div class="header-inner">
-<a class="brand" href="{e(page_routes(locale)['home'])}" data-route aria-label="Visual Perception home"><span class="brand-mark">VP</span><span><strong>Visual Perception</strong><small>Common Media Foundation</small></span></a>
+<a class="brand" href="{e(page_routes(locale)['home'])}" data-route aria-label="Media Operations Guide home"><span class="brand-mark">MG</span><span><strong>Media Operations Guide</strong><small>Practical video workflows</small></span></a>
 <nav class="primary-nav" aria-label="Primary navigation">{nav_html}</nav>
-<div class="header-actions"><label class="search-wrap"><span class="sr-only">Search operations, keywords and questions</span><input id="global-search" type="search" placeholder="Search operations, keywords, questions…" autocomplete="off"><kbd>/</kbd></label>
+<div class="header-actions"><label class="search-wrap"><span class="sr-only">Search tasks, problems and technical terms</span><input id="global-search" type="search" placeholder="Search a task or describe a problem…" autocomplete="off"><kbd>/</kbd></label>
 <select id="locale-switch" aria-label="Choose language">{''.join(locale_options)}</select><button class="icon-button" id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle colour theme">◐</button><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button></div>
 </div><div id="search-results" class="search-results" hidden></div></header>'''
-
-
 def footer(data):
-    return f'''<footer class="site-footer"><div class="footer-grid"><div><strong>Visual Perception</strong><p>Independent reference catalogue for recorded-video processing operations, real-world workflows, search vocabulary and multilingual terminology.</p><p class="footer-version">This website explains operations; it does not currently upload or process media files.</p></div><div><strong>Explore</strong><a href="/operations/" data-route>All 50 operations</a><a href="/scenarios/" data-route>Real-world scenarios</a><a href="/dictionary/" data-route>Dictionary</a><a href="/research/" data-route>Research & SEO</a><a href="/measurement/" data-route>Traffic measurement</a></div><div><strong>About this site</strong><a href="/about/" data-route>About & editorial policy</a><a href="/privacy/" data-route>Privacy & analytics</a><a href="/methodology/" data-route>SEO methodology</a><a href="/data/seo-data.json" download>Download source data ↗</a><p class="footer-version">Schema version {e(data.get('schemaVersion',''))}</p></div></div><div class="footer-bottom">© Visual Perception · Use-case keyword candidates are not measured search demand · Verify every product capability before making a claim.</div></footer>'''
-
-
+    return f'''<footer class="site-footer"><div class="footer-grid"><div><strong>Media Operations Guide</strong><p>An independent reference for common video-processing tasks, real-world workflows, technical terms and practical decisions.</p><p class="footer-version">This website explains media tasks; it does not upload or process files.</p></div><div><strong>Explore</strong><a href="/operations/" data-route>All video tasks</a><a href="/scenarios/" data-route>Use cases</a><a href="/dictionary/" data-route>Media dictionary</a><a href="/research/" data-route>Research standards</a><a href="/measurement/" data-route>Traffic measurement</a></div><div><strong>About this guide</strong><a href="/about/" data-route>Scope and editorial policy</a><a href="/privacy/" data-route>Privacy and analytics</a><a href="/methodology/" data-route>Language and publishing</a><p class="footer-version">Reference build updated {e(BUILD_DATE_LABEL)}</p></div></div><div class="footer-bottom">© Media Operations Guide · Search examples are illustrative, not measured demand · Verify software capabilities before relying on them.</div></footer>'''
 def shell(data, locale, path, title, description, content, canonical=None, alternates=None, jsonld=None, route_map=None):
     route_map = route_map or {k: page_routes(v)[k] for v in LOCALE_NAMES for k in ["home"]}
     alternates = alternates or {}
@@ -197,7 +200,7 @@ def shell(data, locale, path, title, description, content, canonical=None, alter
         og_image = SITE_BASE_URL.rstrip("/") + "/assets/og-image.png"
         head += f'\n<meta property="og:image" content="{e(og_image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(og_image)}">'
     header = shared_header(locale, path, route_map)
-    return f'''<!doctype html><html lang="{e(locale)}"><head>{GTM_HEAD_SNIPPET}{head}<meta name="vp-base-path" content="{e(BASE_PATH)}"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><meta name="color-scheme" content="light dark"></head><body data-locale="{e(locale)}" data-path="{e(path)}">{header}<main id="page-content" class="page-shell">{content}</main>{footer(data)}<aside id="analytics-consent" class="consent-banner" hidden aria-label="Optional analytics consent"><div><strong>Help us understand site usage</strong><p>Optional analytics can measure page visits and navigation. It stays off unless configured and you choose to allow it. See the <a href="/privacy/" data-route>privacy notice</a>.</p></div><div class="consent-actions"><button type="button" class="button secondary" id="analytics-deny">No thanks</button><button type="button" class="button primary" id="analytics-accept">Allow analytics</button></div></aside><script src="/site-config.js"></script><script src="/app.js" defer></script></body></html>'''
+    return f'''<!doctype html><html lang="{e(locale)}"><head>{GTM_HEAD_SNIPPET}{head}<meta name="site-base-path" content="{e(BASE_PATH)}"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><meta name="color-scheme" content="light dark"></head><body data-locale="{e(locale)}" data-path="{e(path)}">{header}<main id="page-content" class="page-shell">{content}</main>{footer(data)}<aside id="analytics-consent" class="consent-banner" hidden aria-label="Optional analytics consent"><div><strong>Help us understand site usage</strong><p>Optional analytics can measure page visits and navigation. It stays off unless configured and you choose to allow it. See the <a href="/privacy/" data-route>privacy notice</a>.</p></div><div class="consent-actions"><button type="button" class="button secondary" id="analytics-deny">No thanks</button><button type="button" class="button primary" id="analytics-accept">Allow analytics</button></div></aside><script src="/site-config.js"></script><script src="/app.js" defer></script></body></html>'''
 
 
 def locale_is_indexable_from_operation(op, locale):
@@ -231,151 +234,252 @@ def render_scenario_groups(op):
 
 
 def render_operation(op, data, locale, base):
-    loc = op.get("locales",{}).get(locale,{})
-    seo=op.get("seo",{})
-    name=loc.get("displayName") or op.get("name")
-    title=loc.get("titleTag") or seo.get("onPageElements",{}).get("titleTag") or f"{name} | Visual Perception"
-    desc=loc.get("metaDescription") or seo.get("onPageElements",{}).get("metaDescription") or f"Explore {name} in the Visual Perception video-processing catalogue."
-    path=operation_href(op,locale)
-    canonical=abs_url(base,path)
-    crumbs=[("Home",page_routes(locale)["home"]),("50 Operations",page_routes(locale)["operations"]),(op["id"]+" · "+name,path)]
-    jsonld=breadcrumb_jsonld(base,crumbs)
-    locale_routes=route_map_for_operation(op)
-    scope=op.get("scope",{})
-    content=[]
-    content.append(f'''<div class="breadcrumbs"><a href="{e(page_routes(locale)['home'])}" data-route>Home</a><span>›</span><a href="{e(page_routes(locale)['operations'])}" data-route>Operations</a><span>›</span><span>{e(op['id'])}</span></div>
-<header class="operation-hero"><div class="eyebrow"><span class="id-pill">{e(op['id'])}</span><span>{e(op.get('category',''))}</span><span class="candidate-pill">SEO candidates · not volume-validated</span></div><h1>{e(name)}</h1><p class="hero-subtitle">{e(seo.get('primaryKeyword',''))}</p><div class="hero-meta"><span>Internal operation: {e(op['id'])}</span><span>URL: <code>{e(path)}</code></span></div></header>''')
-    scenario_data=seo.get("realWorldScenarioKeywords",{})
-    scenario_count=sum(len(g.get("searchPhrases",[])) for g in scenario_data.get("groups",[]))
-    content.append('<div class="operation-highlights"><article><span>PRIMARY SEARCH TERM</span><strong>'+e(seo.get("primaryKeyword", "Not supplied"))+'</strong><small>Candidate wording · demand not measured</small></article><article><span>REAL-WORLD WORKFLOWS</span><strong>'+str(len(scenario_data.get("groups",[])))+' scenarios</strong><small>Practical situations in which this operation may help</small></article><article><span>SEARCH PHRASES</span><strong>'+str(scenario_count)+' candidates</strong><small>Natural-language problem searches</small></article></div>')
-    content.append('<nav class="operation-toc" aria-label="On this page"><strong>On this page</strong><a href="#operation-scope">Scope</a><a href="#real-world-scenarios">Real-world scenarios</a><a href="#keyword-specification">SEO keywords</a><a href="#sentence-searches">Search questions</a><a href="#faqs">FAQs</a><a href="#editor-questions">Editor questions</a><a href="#dictionary-terms">Dictionary</a><a href="#related-operations">Related operations</a></nav>')
-    content.append('<div class="site-scope-note"><strong>Reference catalogue, not an online processor.</strong><span>This page explains the operation, scenarios and technical decisions. It does not claim that file upload or processing is available on this website.</span></div>')
-    content.append(section("Operation scope", field_block("Boundary",scope.get("boundary"))+field_block("Not included unless separately implemented",scope.get("notIncludedUnlessSeparatelyImplemented")),"Use this scope to keep SEO copy and product claims aligned with the defined operation.","operation-scope"))
-    content.append(section("Real-world scenarios and search phrases",render_scenario_groups(op),"Twelve use-case-based search phrase candidates are grouped into four concrete workflows. These are editorial ideas, not measured live searches or proof that this feature is currently available in the VP application.","real-world-scenarios"))
-    # SEO core fields, every top-level SEO field is visibly rendered.
-    seo_fields=["primaryKeyword","secondaryKeywords","longTailKeywordCandidates","intentClassificationStatus","intentNote","semanticVerbs","naturalLanguageQueries","faqQuestions","recommendedPageType","onPageElements","contentPoints","comparisonTopics","proofAssets","conversionContent","keywordIntentByCluster","queryCoverage"]
-    seo_body=''.join(field_block(k,seo.get(k)) for k in seo_fields)
-    content.append(section("SEO keyword and content specification",seo_body,"This section renders every field in the operation's seo object.","keyword-specification"))
-    query_items=seo.get("naturalLanguageQueries",[])
-    query_html='<div class="question-list">'+''.join('<div class="question-item"><span>Search query</span><p>'+e(q)+'</p></div>' for q in query_items)+'</div>' if query_items else '<p class="empty-value">No natural-language queries supplied.</p>'
-    faq_items=seo.get("faqQuestions",[])
-    faq_html='<div class="question-list">'+''.join('<article class="question-item"><span>FAQ question · answer not supplied in source</span><h3>'+e(q)+'</h3><p class="editorial-note">Create an answer only after confirming the supported product behaviour, input constraints, output behaviour and relevant limitations. Do not invent a capability.</p></article>' for q in faq_items)+'</div>' if faq_items else '<p class="empty-value">No FAQ questions supplied.</p>'
-    content.append(section("Complete-sentence searches people may use",query_html,"Search sentences are query candidates, not measured search demand.","sentence-searches"))
-    content.append(section("Frequently asked questions to answer",faq_html,"The source provides questions, not approved answers. Each answer needs product and technical verification.","faqs"))
-    content.append(section("Questions the editor may need to ask",render_value(op.get("editorQuestions",[])),"Questions are inputs to collect only when needed. Do not assume an answer where source metadata or user intent is insufficient.","editor-questions"))
-    # Locale variants in full, preserving each supplied field.
-    locale_body=''
+    loc = op.get("locales", {}).get(locale, {})
+    seo = op.get("seo", {})
+    name = loc.get("displayName") or op.get("name", "Video processing task")
+    # Public page titles use the neutral site name, not internal product branding.
+    title = f"{name} | {SITE_NAME}"
+    desc = loc.get("metaDescription") or seo.get("onPageElements", {}).get("metaDescription") or (
+        f"Understand {name}: when it is useful, what inputs it needs, key decisions and related video-processing tasks."
+    )
+    path = operation_href(op, locale)
+    canonical = abs_url(base, path)
+    crumbs = [("Home", page_routes(locale)["home"]), ("Explore tasks", page_routes(locale)["operations"]), (name, path)]
+    jsonld = breadcrumb_jsonld(base, crumbs)
+    locale_routes = route_map_for_operation(op)
+    scope = op.get("scope", {})
+    content = []
+    content.append(f'''<div class="breadcrumbs"><a href="{e(page_routes(locale)['home'])}" data-route>Home</a><span>›</span><a href="{e(page_routes(locale)['operations'])}" data-route>Explore tasks</a><span>›</span><span>{e(name)}</span></div>
+<header class="operation-hero"><div class="eyebrow"><span>{e(op.get('category', 'Video processing'))}</span><span class="candidate-pill">Practical guide · illustrative search examples</span></div><h1>{e(name)}</h1><p class="hero-subtitle">{e(seo.get('primaryKeyword', ''))}</p><div class="hero-meta"><span>Media processing reference</span><span>Updated {e(BUILD_DATE_LABEL)}</span></div></header>''')
+
+    scenario_data = seo.get("realWorldScenarioKeywords", {})
+    scenario_count = sum(len(group.get("searchPhrases", [])) for group in scenario_data.get("groups", []))
+    content.append(
+        '<div class="operation-highlights">'
+        '<article><span>MAIN TASK</span><strong>' + e(seo.get("primaryKeyword", "Video processing guide")) + '</strong><small>Common wording used to describe this task</small></article>'
+        '<article><span>WHEN IT HELPS</span><strong>' + str(len(scenario_data.get("groups", []))) + ' workflows</strong><small>Practical situations and use cases</small></article>'
+        '<article><span>SEARCH EXAMPLES</span><strong>' + str(scenario_count) + ' phrases</strong><small>Illustrative ways a person may describe the problem</small></article>'
+        '</div>'
+    )
+    content.append('<nav class="operation-toc" aria-label="On this page"><strong>On this page</strong><a href="#operation-scope">What this task covers</a><a href="#real-world-scenarios">When it is useful</a><a href="#keyword-specification">Related search terms</a><a href="#sentence-searches">Questions</a><a href="#faqs">FAQs</a><a href="#editor-questions">What to decide</a><a href="#dictionary-terms">Technical terms</a><a href="#related-operations">Related tasks</a></nav>')
+    content.append('<div class="site-scope-note"><strong>Independent task guide.</strong><span>This page explains the task, its common situations, prerequisites and technical decisions. File upload and processing are not performed on this reference website.</span></div>')
+    content.append(section("What this task covers", field_block("Scope", scope.get("boundary")) + field_block("What is outside this task", scope.get("notIncludedUnlessSeparatelyImplemented")), "A clear boundary helps you choose the right task and avoid confusing it with related operations.", "operation-scope"))
+    content.append(section("When this task is useful", render_scenario_groups(op), "Explore common situations and example search phrases. These phrases are illustrative, not measured live search queries or search-volume data.", "real-world-scenarios"))
+
+    seo_fields = ["primaryKeyword", "secondaryKeywords", "longTailKeywordCandidates", "intentClassificationStatus", "intentNote", "semanticVerbs", "naturalLanguageQueries", "faqQuestions", "recommendedPageType", "onPageElements", "contentPoints", "comparisonTopics", "proofAssets", "conversionContent", "keywordIntentByCluster", "queryCoverage"]
+    seo_body = ''.join(field_block(key, seo.get(key)) for key in seo_fields)
+    content.append(section("Related search terms and content topics", seo_body, "These terms help describe the task in everyday language and technical vocabulary.", "keyword-specification"))
+
+    query_items = seo.get("naturalLanguageQueries", [])
+    query_html = '<div class="question-list">' + ''.join('<div class="question-item"><span>Example question</span><p>' + e(query) + '</p></div>' for query in query_items) + '</div>' if query_items else '<p class="empty-value">No example questions supplied.</p>'
+    faq_items = seo.get("faqQuestions", [])
+    faq_html = '<div class="question-list">' + ''.join('<article class="question-item"><span>Question to answer</span><h3>' + e(question) + '</h3><p class="editorial-note">An accurate answer should confirm supported formats, input requirements, output behaviour and relevant limitations.</p></article>' for question in faq_items) + '</div>' if faq_items else '<p class="empty-value">No FAQ questions supplied.</p>'
+    content.append(section("Questions people may ask", query_html, "Natural-language examples help explain what this task is for.", "sentence-searches"))
+    content.append(section("Frequently asked questions", faq_html, "Questions to help readers understand the task. Answers must be checked against the software or service they choose.", "faqs"))
+    content.append(section("What to decide before processing", render_value(op.get("editorQuestions", [])), "These are practical decisions to make before choosing settings or starting a workflow. Only request details that are relevant to the chosen task.", "editor-questions"))
+
+    locale_body = ''
     for code in LOCALE_NAMES:
-        locale_data=op.get("locales",{}).get(code)
-        locale_body += '<details class="locale-panel"><summary><strong>'+e(LOCALE_NAMES[code])+'</strong><span>'+e((locale_data or {}).get("translationStatus","Locale record missing"))+'</span></summary><div class="locale-content">'+render_value(locale_data)+'</div></details>'
-    content.append(section("Multilingual page content",locale_body,"Localized terms and questions are displayed exactly as supplied in the source JSON. Scenario phrase translations remain pending native-language and technical review.","multilingual-content"))
-    # Dictionary references
-    dictionary_body=[]
-    for key in op.get("dictionaryKeys",[]):
-        item=data.get("dictionary",{}).get(key)
+        locale_data = op.get("locales", {}).get(code)
+        locale_body += '<details class="locale-panel"><summary><strong>' + e(LOCALE_NAMES[code]) + '</strong><span>' + e((locale_data or {}).get("translationStatus", "Locale record missing")) + '</span></summary><div class="locale-content">' + render_value(locale_data) + '</div></details>'
+    content.append(section("Language and terminology", locale_body, "Localized terminology is provided for reference. Draft translations require native-language and technical review.", "multilingual-content"))
+
+    dictionary_body = []
+    for key in op.get("dictionaryKeys", []):
+        item = data.get("dictionary", {}).get(key)
         if item:
-            dictionary_body.append('<article class="dictionary-card" id="term-'+e(key)+'"><div class="dictionary-card-head"><h3>'+e(item.get("term",key))+'</h3><code>'+e(key)+'</code></div><p>'+e(item.get("dictionaryMeaning"))+'</p>'+field_block("Part of speech",item.get("partOfSpeech"))+field_block("Synonyms",item.get("synonyms",[]))+field_block("Search keys",item.get("searchKeys",[]))+field_block("Common phrases",item.get("commonPhrases",[]))+field_block("Localized terms",item.get("localizedTerms",{}))+field_block("Lexical variants",item.get("lexicalVariants",[]))+field_block("Notes",item.get("notes"))+field_block("Locale note",item.get("localeNote"))+'</article>')
-        else:
-            dictionary_body.append('<p class="not-provided">Dictionary key not found in source: '+e(key)+'</p>')
-    content.append(section("Dictionary words, synonyms and search phrases",'<div class="dictionary-grid">'+''.join(dictionary_body)+'</div>',"Only dictionary entries explicitly referenced by this operation are expanded here. The full 127-entry dictionary is available in the Dictionary section.","dictionary-terms"))
-    related=[]
-    op_map={x["id"]:x for x in data["operations"]}
-    for rid in op.get("relatedOperationIds",[]):
-        other=op_map.get(rid)
+            dictionary_body.append(
+                '<article class="dictionary-card" id="term-' + e(key) + '"><div class="dictionary-card-head"><h3>' + e(item.get("term", key)) +
+                '</h3></div><p>' + e(item.get("dictionaryMeaning")) + '</p>' +
+                field_block("Part of speech", item.get("partOfSpeech")) +
+                field_block("Synonyms", item.get("synonyms", [])) +
+                field_block("Search terms", item.get("searchKeys", [])) +
+                field_block("Common phrases", item.get("commonPhrases", [])) +
+                field_block("Localized terms", item.get("localizedTerms", {})) +
+                field_block("Notes", item.get("notes")) +
+                '</article>'
+            )
+    content.append(section("Technical terms explained", '<div class="dictionary-grid">' + ''.join(dictionary_body) + '</div>', "Understand the terminology used in this guide. The complete dictionary contains additional related terms.", "dictionary-terms"))
+
+    related = []
+    operation_map = {item["slug"]: item for item in data["operations"]}
+    for related_slug in op.get("relatedOperationSlugs", []):
+        other = operation_map.get(related_slug)
         if other:
-            related.append(f'<a class="related-link" href="{e(operation_href(other,locale))}" data-route><span>{e(rid)}</span><strong>{e(other["locales"].get(locale,{}).get("displayName",other["name"]))}</strong><span>View operation →</span></a>')
-    content.append(section("Related operations",'<div class="related-grid">'+''.join(related)+'</div>' if related else '<p class="empty-value">No related operations listed.</p>',anchor="related-operations"))
-    content.append(section("Keyword research validation",render_value(op.get("keywordResearch",{}))+field_block("Keyword research status",op.get("keywordResearch",{}).get("status")),"Metrics are intentionally not fabricated. Search volume, keyword difficulty, CPC, intent and SERP competition must come from dated tool evidence."))
-    content.append(section("Editor question and product-safety policy",render_value(op.get("editorQuestionsPolicy",{}))))
-    # Explicit completeness section: no source keys omitted.
-    content.append(details("Complete original operation JSON · all source fields",op,False))
-    content.append('<div class="page-actions"><a class="button secondary" href="'+e(page_routes(locale)["operations"])+'" data-route>← All operations</a><a class="button primary" href="'+e(page_routes(locale)["dictionary"])+'" data-route>Explore dictionary →</a></div>')
-    main=''.join(content)
-    return path,shell(data,locale,path,title,desc,main,canonical,alternates_for_operation(op,base),jsonld,locale_routes)
+            related.append(
+                f'<a class="related-link" href="{e(operation_href(other, locale))}" data-route><strong>{e(other["locales"].get(locale, {}).get("displayName", other["name"]))}</strong><span>Explore related task →</span></a>'
+            )
+    content.append(section("Related video tasks", '<div class="related-grid">' + ''.join(related) + '</div>' if related else '<p class="empty-value">No related tasks listed.</p>', anchor="related-operations"))
 
-
+    content.append(section("Search research and limitations", render_value(op.get("keywordResearch", {})), "Search-volume, ranking and competition figures are not supplied unless verified with dated, attributable research data."))
+    content.append(section("Practical guidance and safety considerations", render_value(op.get("editorQuestionsPolicy", {}))))
+    technical_details = {key: value for key, value in op.items() if key not in ("slug", "relatedOperationSlugs")}
+    content.append(details("Additional reference details", technical_details, False))
+    content.append('<div class="page-actions"><a class="button secondary" href="' + e(page_routes(locale)["operations"]) + '" data-route>← Explore all tasks</a><a class="button primary" href="' + e(page_routes(locale)["dictionary"]) + '" data-route>Open media dictionary →</a></div>')
+    return path, shell(data, locale, path, title, desc, ''.join(content), canonical, alternates_for_operation(op, base), jsonld, locale_routes)
 def render_home(data, locale, base):
-    r=page_routes(locale); prefix="" if locale=="en-IN" else "/"+LOCALE_SLUGS[locale]
-    title="Visual Perception | 50 Video Operations" + (" | Draft" if locale != "en-IN" else "")
-    desc="Explore 50 video operations, 600 real-world search phrase candidates, technical definitions and multilingual terminology from Visual Perception."
-    content=[]
-    content.append('''<section class="home-hero"><div class="hero-copy"><div class="eyebrow"><span class="live-dot"></span> COMMON MEDIA FOUNDATION <span class="version-chip">Schema v5</span></div><h1>Every video operation.<br><em>Clearly defined.</em></h1><p>Explore the 50-operation video-processing catalogue, its search vocabulary, natural-language queries, editor questions and multilingual SEO content.</p><div class="hero-ctas"><a class="button primary" href="'''+e(r["operations"])+'''" data-route>Explore all 50 operations <span>→</span></a><a class="button secondary" href="'''+e(r["methodology"])+'''" data-route>SEO implementation guide</a></div><div class="hero-proof"><span>50 operation records</span><span>600 scenario search phrases</span><span>127 dictionary entries</span></div></div><div class="hero-orbit"><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div><div class="orbit-core"><b>VP</b><small>MEDIA<br>FOUNDATION</small></div><span class="orbit-node node-a">VIDEO</span><span class="orbit-node node-b">SEO</span><span class="orbit-node node-c">I18N</span><span class="orbit-node node-d">TOOLS</span></div></section>''')
-    counts=f'''<div class="metric-grid"><article class="metric-card"><strong>50</strong><span>Video operations</span><small>VID-001 to VID-050</small></article><article class="metric-card"><strong>{len(data.get('dictionary',{}))}</strong><span>Dictionary entries</span><small>Meanings, synonyms, search keys</small></article><article class="metric-card"><strong>4</strong><span>Locales</span><small>English, Hindi, Telugu, Tamil</small></article><article class="metric-card"><strong>{sum(o.get('seo',{}).get('realWorldScenarioKeywords',{}).get('phraseCount',0) for o in data['operations'])}</strong><span>Scenario phrase candidates</span><small>12 per operation · not demand metrics</small></article></div>'''
-    content.append(counts)
-    # data integrity notes always visible
-    notes=list_cards(data.get("importantDataIntegrityNotes",[]))
-    content.append(section("Data integrity and scope notes",notes,"Read these constraints before using the content to make product, marketing or implementation claims."))
-    groups={}
-    for op in data["operations"]: groups.setdefault(op.get("category","Uncategorized"),[]).append(op)
-    group_html=[]
-    for cat,ops in groups.items():
-        cards=[]
-        for op in ops:
-            nm=op.get("locales",{}).get(locale,{}).get("displayName",op["name"])
-            kw=op.get("locales",{}).get(locale,{}).get("primaryKeyword",op.get("seo",{}).get("primaryKeyword",""))
-            cards.append(f'<a class="operation-card" href="{e(operation_href(op,locale))}" data-route><span class="card-id">{e(op["id"])}</span><h3>{e(nm)}</h3><p>{e(kw)}</p><span class="card-arrow">Open operation ↗</span></a>')
-        group_html.append(f'<div class="category-group"><div class="category-title"><h3>{e(cat)}</h3><span>{len(ops)} operations</span></div><div class="operation-grid">'+''.join(cards)+'</div></div>')
-    content.append(section("Browse the 50 video operations",''.join(group_html),"Each operation has a dedicated static page with its technical scope, practical scenario examples, search phrases, FAQs, editor questions and related terminology."))
-    # A small selection of scenario phrase examples, each linked to its detailed operation page.
-    samples=[]
-    for op in data["operations"][:8]:
-        groups=op.get("seo",{}).get("realWorldScenarioKeywords",{}).get("groups",[])
-        if groups and groups[0].get("searchPhrases"):
-            q=groups[0]["searchPhrases"][0].get("query","")
-            samples.append('<a class="scenario-sample" href="'+e(operation_href(op,locale))+'#real-world-scenarios" data-route><span>'+e(op["id"])+'</span><strong>'+e(q)+'</strong><b>Explore scenario ↗</b></a>')
-    content.append(section("Search by a real-world video problem",'<div class="scenario-sample-grid">'+''.join(samples)+'</div>',"Examples show how a person might describe a real workflow. They are candidate queries, not observed search logs."))
-    content.append(section("Measure actual site discovery and visits",'<div class="quick-grid"><a class="quick-card" href="'+e(r["measurement"])+'" data-route><strong>Traffic measurement guide</strong><span>Separate Search Console clicks and impressions, GitHub repository traffic and optional website analytics.</span><b>Understand measurement →</b></a><a class="quick-card" href="'+e(r["scenarios"])+'" data-route><strong>Scenario explorer</strong><span>Browse operation pages through practical problems and workflows.</span><b>Explore scenarios →</b></a></div>'))
-    quick=[("Operations",r["operations"],"Browse every VID entry"),("Dictionary",r["dictionary"],"Explore 127 defined terms"),("Research & SEO",r["research"],"Research tools and evidence"),("Methodology",r["methodology"],"Multilingual and publishing rules")]
-    content.append(section("Explore the complete content system",'<div class="quick-grid">'+''.join(f'<a class="quick-card" href="{e(u)}" data-route><strong>{e(n)}</strong><span>{e(d)}</span><b>Explore →</b></a>' for n,u,d in quick)+'</div>'))
-    content.append('<p class="disclaimer">This is an informational operation catalogue, not a live video-processing service. Scenario search phrases are editorial candidates, not observed searches, search-volume estimates, rankings or a guarantee of product functionality.</p>')
-    alternates={}
+    routes = page_routes(locale)
+    title = "Media Operations Guide | Practical Video Processing Reference" + (" | Draft" if locale != "en-IN" else "")
+    desc = "Understand common video-processing tasks with practical guides, real-world examples, technical explanations and workflow considerations."
+    content = []
+    content.append(f'''<section class="home-hero"><div class="hero-copy">
+<div class="eyebrow"><span class="live-dot"></span> INDEPENDENT MEDIA REFERENCE <span class="version-chip">Practical task guides</span></div>
+<h1>Find the right video task.<br><em>Know what to do next.</em></h1>
+<p>Explore clear guides to common video-processing work—from checking a file and trimming a clip to improving picture quality, managing sound and preparing media for delivery.</p>
+<div class="hero-ctas"><a class="button primary" href="{e(routes["operations"])}" data-route>Explore video tasks <span>→</span></a><a class="button secondary" href="{e(routes["scenarios"])}" data-route>Start with a real-world problem</a></div>
+<div class="hero-proof"><span>50 practical task guides</span><span>600 use-case examples</span><span>127 technical terms</span></div>
+</div><div class="hero-orbit"><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div><div class="orbit-core"><b>MEDIA</b><small>OPERATIONS<br>GUIDE</small></div><span class="orbit-node node-a">VIDEO</span><span class="orbit-node node-b">EDIT</span><span class="orbit-node node-c">AUDIO</span><span class="orbit-node node-d">QUALITY</span></div></section>''')
+
+    # A clear, task-first set of routes.
+    quick_tasks = [
+        ("Prepare a video", "Inspect file details, check compatibility, choose streams and understand available formats.", "video-metadata-and-stream-inspection"),
+        ("Edit a clip", "Select a time range, trim unwanted sections, split footage or join clips.", "video-trimming-and-clipping"),
+        ("Improve the picture", "Correct brightness and colour, rotate footage, reduce noise or stabilise motion.", "brightness-contrast-and-gamma-adjustment"),
+        ("Review and deliver", "Check technical quality, inspect audio and prepare a video for playback or sharing.", "video-technical-quality-assessment"),
+    ]
+    operation_by_slug = {operation["slug"]: operation for operation in data["operations"]}
+    cards = ''.join(
+        f'<a class="quick-card task-start-card" href="{e(operation_href(operation_by_slug[slug], locale) if slug in operation_by_slug else routes["operations"])}" data-route><span class="task-start-label">START WITH A TASK</span><strong>{e(label)}</strong><span>{e(description)}</span><b>Open related guide →</b></a>'
+        for label, description, slug in quick_tasks
+    )
+    content.append(section("What are you trying to do?", '<div class="quick-grid task-start-grid">' + cards + '</div>', "Start with the result you need. Browse the relevant task guides and compare their scope before choosing a workflow."))
+
+    groups = {}
+    for operation in data["operations"]:
+        groups.setdefault(operation.get("category", "Other"), []).append(operation)
+    group_html = []
+    for category, operations in groups.items():
+        cards = []
+        for operation in operations:
+            name = operation.get("locales", {}).get(locale, {}).get("displayName", operation["name"])
+            keyword = operation.get("locales", {}).get(locale, {}).get("primaryKeyword", operation.get("seo", {}).get("primaryKeyword", ""))
+            cards.append(
+                f'<a class="operation-card" href="{e(operation_href(operation, locale))}" data-route>'
+                f'<span class="card-category">{e(category)}</span><h3>{e(name)}</h3><p>{e(keyword)}</p>'
+                f'<span class="card-arrow">Explore this task ↗</span></a>'
+            )
+        group_html.append(
+            f'<div class="category-group"><div class="category-title"><h3>{e(category)}</h3><span>{len(operations)} guides</span></div>'
+            f'<div class="operation-grid">{"".join(cards)}</div></div>'
+        )
+    content.append(section("Explore the video task library", ''.join(group_html), "Each guide explains what the task does, when it may help, which inputs and decisions matter, and what related tasks to consider."))
+
+    scenario_samples = []
+    for operation in data["operations"][:10]:
+        scenario_groups = operation.get("seo", {}).get("realWorldScenarioKeywords", {}).get("groups", [])
+        for group in scenario_groups[:1]:
+            phrases = group.get("searchPhrases", [])
+            if phrases:
+                query = phrases[0].get("query", "")
+                if query:
+                    scenario_samples.append(
+                        '<a class="scenario-sample" href="' + e(operation_href(operation, locale)) +
+                        '#real-world-scenarios" data-route><strong>' + e(query) +
+                        '</strong><b>Explore the related guide ↗</b></a>'
+                    )
+    content.append(section("Start with a real-world situation", '<div class="scenario-sample-grid">' + ''.join(scenario_samples[:8]) + '</div>', "Examples show common ways people describe a media task. They are illustrative search-language examples, not observed search logs."))
+
+    how_it_works = '''<div class="workflow-steps">
+<article><span>01</span><h3>Describe the task</h3><p>Search by operation name, file problem or the result you want.</p></article>
+<article><span>02</span><h3>Check the requirements</h3><p>Review inputs, formats, settings and technical limits relevant to the task.</p></article>
+<article><span>03</span><h3>Choose a suitable workflow</h3><p>Compare related tasks and use the guide to evaluate the software or service you intend to use.</p></article>
+</div>'''
+    content.append(section("How to use these guides", how_it_works, "The site is a practical reference. It helps you understand and select a workflow; it does not process files itself."))
+
+    content.append(section("Explore more resources", '<div class="quick-grid">'
+        f'<a class="quick-card" href="{e(routes["dictionary"])}" data-route><strong>Media dictionary</strong><span>Understand codecs, containers, frame rates, bitrate and other technical terms.</span><b>Explore terminology →</b></a>'
+        f'<a class="quick-card" href="{e(routes["scenarios"])}" data-route><strong>Use-case explorer</strong><span>Find guides through practical media scenarios and example questions.</span><b>Browse use cases →</b></a>'
+        f'<a class="quick-card" href="{e(routes["about"])}" data-route><strong>About this reference</strong><span>Read the editorial scope, review approach and capability boundaries.</span><b>Read about the guide →</b></a>'
+        f'<a class="quick-card" href="{e(routes["measurement"])}" data-route><strong>Traffic measurement</strong><span>Understand the difference between search impressions, clicks and website visits.</span><b>View measurement guide →</b></a>'
+        '</div>'))
+
+    content.append('<div class="site-scope-note home-scope-note"><strong>Independent information resource</strong><span>This website provides explanations and workflow guidance. It does not currently accept uploads, edit files or run media-processing jobs. Check the features and policies of any external software before using it.</span></div>')
+    content.append(f'<p class="content-updated">Reference build updated <time datetime="{e(BUILD_TIMESTAMP)}">{e(BUILD_DATE_LABEL)}</time>.</p>')
+
+    alternates = {}
     if base:
-        alternates={loc:abs_url(base,page_routes(loc)["home"]) for loc in LOCALE_NAMES if locale_is_indexable(data,loc)}; alternates["x-default"]=abs_url(base,"/")
-    path=r["home"]
-    canon=abs_url(base,path)
-    return path,shell(data,locale,path,title,desc,''.join(content),canon,alternates,breadcrumb_jsonld(base,[("Home",path)]),{loc:page_routes(loc)["home"] for loc in LOCALE_NAMES})
-
-
+        alternates = {loc: abs_url(base, page_routes(loc)["home"]) for loc in LOCALE_NAMES if locale_is_indexable(data, loc)}
+        alternates["x-default"] = abs_url(base, "/")
+    path = routes["home"]
+    canonical = abs_url(base, path)
+    jsonld = {"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "url": canonical or "/"}
+    return path, shell(data, locale, path, title, desc, ''.join(content), canonical, alternates, jsonld,
+                       {loc: page_routes(loc)["home"] for loc in LOCALE_NAMES})
 def page_heading(kicker, title, description):
     return '<header class="page-heading"><div class="eyebrow">' + e(kicker) + '</div><h1>' + e(title) + '</h1><p>' + e(description) + '</p></header>'
 
 
 def render_operations_index(data, locale, base):
-    r=page_routes(locale); title="50 Video Operations | Visual Perception" + (" | Draft" if locale != "en-IN" else ""); desc="Browse all 50 video operations by category, with technical scope, scenario search phrases, FAQs, editor questions and related terms."
-    cards=[]
-    for op in data["operations"]:
-        name=op.get("locales",{}).get(locale,{}).get("displayName",op["name"])
-        kw=op.get("locales",{}).get(locale,{}).get("primaryKeyword",op.get("seo",{}).get("primaryKeyword",""))
-        cards.append(f'<a class="operation-card" data-category="{e(op.get("category",""))}" data-route href="{e(operation_href(op,locale))}"><span class="card-id">{e(op["id"])}</span><h3>{e(name)}</h3><p>{e(op.get("category",""))} · {e(kw)}</p><span class="card-arrow">View full SEO record ↗</span></a>')
-    categories=sorted(set(o.get("category","Uncategorized") for o in data["operations"]))
-    filters='<button class="filter-chip active" data-filter="all">All ({len(data["operations"])})</button>'+''.join(f'<button class="filter-chip" data-filter="{e(c)}">{e(c)} ({sum(1 for o in data["operations"] if o.get("category")==c)})</button>' for c in categories)
-    body='<div class="filter-bar" role="group" aria-label="Filter operations">'+filters+'</div><div id="operations-grid" class="operation-grid">'+''.join(cards)+'</div><p id="filter-empty" class="empty-value" hidden>No operations match this category.</p>'
-    body=page_heading("COMMON MEDIA FOUNDATION", "All 50 video-processing operations", "Browse every operation ID and open its full SEO and multilingual specification.")+body
-    path=r["operations"]; canon=abs_url(base,path)
-    alternates={loc:abs_url(base,page_routes(loc)["operations"]) for loc in LOCALE_NAMES if locale_is_indexable(data,loc)} if base else {}
-    return path,shell(data,locale,path,title,desc,section("50 recorded-video processing operations",body,"The operation names and IDs are preserved from the original Visual Perception catalogue."),canon,alternates,breadcrumb_jsonld(base,[("Home",r["home"]),("Operations",path)]),{loc:page_routes(loc)["operations"] for loc in LOCALE_NAMES})
-
-
+    routes = page_routes(locale)
+    title = "Video Processing Tasks | Media Operations Guide" + (" | Draft" if locale != "en-IN" else "")
+    desc = "Browse practical guides to video-processing tasks, including file inspection, conversion, editing, enhancement, quality checks and delivery."
+    cards = []
+    for operation in data["operations"]:
+        name = operation.get("locales", {}).get(locale, {}).get("displayName", operation["name"])
+        keyword = operation.get("locales", {}).get(locale, {}).get("primaryKeyword", operation.get("seo", {}).get("primaryKeyword", ""))
+        cards.append(
+            f'<a class="operation-card" data-category="{e(operation.get("category", ""))}" data-route href="{e(operation_href(operation, locale))}">'
+            f'<span class="card-category">{e(operation.get("category", ""))}</span><h3>{e(name)}</h3><p>{e(keyword)}</p>'
+            f'<span class="card-arrow">Explore this task ↗</span></a>'
+        )
+    categories = sorted(set(item.get("category", "Other") for item in data["operations"]))
+    filters = '<button class="filter-chip active" data-filter="all">All tasks (' + str(len(data["operations"])) + ')</button>'
+    filters += ''.join(
+        f'<button class="filter-chip" data-filter="{e(category)}">{e(category)} ({sum(1 for item in data["operations"] if item.get("category") == category)})</button>'
+        for category in categories
+    )
+    body = '<div class="filter-bar" role="group" aria-label="Filter video tasks">' + filters + '</div>'
+    body += '<div id="operations-grid" class="operation-grid">' + ''.join(cards) + '</div>'
+    body += '<p id="filter-empty" class="empty-value" hidden>No tasks match this category.</p>'
+    body = page_heading("VIDEO TASK LIBRARY", "Explore video-processing tasks", "Choose a task by name or category. Each guide explains common uses, prerequisites, important decisions and related workflows.") + body
+    path = routes["operations"]
+    canonical = abs_url(base, path)
+    alternates = {loc: abs_url(base, page_routes(loc)["operations"]) for loc in LOCALE_NAMES if locale_is_indexable(data, loc)} if base else {}
+    return path, shell(data, locale, path, title, desc,
+                       section("Browse by task category", body, "Choose the task that best describes the result you are trying to achieve."),
+                       canonical, alternates,
+                       breadcrumb_jsonld(base, [("Home", routes["home"]), ("Explore tasks", path)]),
+                       {loc: page_routes(loc)["operations"] for loc in LOCALE_NAMES})
 def render_dictionary(data, locale, base):
-    r=page_routes(locale); title="Video Processing Terms & Definitions | Visual Perception" + (" | Draft" if locale != "en-IN" else ""); desc="Explore 127 video-processing terms with dictionary meanings, synonyms, search keys, common phrases and localized terminology."
-    entries=[]
-    for key,item in data.get("dictionary",{}).items():
-        loc=item.get("localizedTerms",{})
-        related=item.get("relatedOperationIds",[])
-        related_links=[]
-        op_map={o["id"]:o for o in data["operations"]}
-        for rid in related:
-            o=op_map.get(rid)
-            if o: related_links.append(f'<a href="{e(operation_href(o,locale))}" data-route>{e(rid)}</a>')
-        entries.append(f'''<article class="term-card" id="{e(key)}" data-term="{e((item.get('term','')+' '+ ' '.join(item.get('searchKeys',[]))+' '+ ' '.join(item.get('synonyms',[]))).lower())}"><div class="dictionary-card-head"><h2>{e(item.get('term',key))}</h2><code>{e(key)}</code></div><p class="part-of-speech">{e(item.get('partOfSpeech',''))}</p><p class="definition">{e(item.get('dictionaryMeaning',''))}</p>{field_block('Synonyms',item.get('synonyms',[]))}{field_block('Search keys',item.get('searchKeys',[]))}{field_block('Common phrases',item.get('commonPhrases',[]))}{field_block('Localized terms',loc)}{field_block('Lexical variants',item.get('lexicalVariants',[]))}{field_block('Notes',item.get('notes'))}{field_block('Locale note',item.get('localeNote'))}<div class="related-tags">{''.join(related_links)}</div>{details('Complete source dictionary record',item)}</article>''')
-    body=f'<div class="dictionary-toolbar"><label>Filter dictionary terms <input id="dictionary-filter" type="search" placeholder="Search term, synonym or phrase"></label><span>{len(entries)} entries · exact source records</span></div><div class="dictionary-grid" id="dictionary-grid">'+''.join(entries)+'</div><p id="dictionary-empty" class="empty-value" hidden>No dictionary entries match your search.</p>'
-    path=r["dictionary"]; canon=abs_url(base,path); alternates={loc:abs_url(base,page_routes(loc)["dictionary"]) for loc in LOCALE_NAMES if locale_is_indexable(data,loc)} if base else {}
-    body=page_heading("TERMINOLOGY LIBRARY", "Video processing dictionary", "Definitions, synonyms, search keys, phrases and localized vocabulary from the source catalogue.")+section("Complete media-processing dictionary",body,"Every dictionary entry from the supplied JSON is displayed with all of its fields.")
-    return path,shell(data,locale,path,title,desc,body,canon,alternates,breadcrumb_jsonld(base,[("Home",r["home"]),("Dictionary",path)]),{loc:page_routes(loc)["dictionary"] for loc in LOCALE_NAMES})
-
-
+    routes = page_routes(locale)
+    title = "Video Processing Dictionary | Media Operations Guide" + (" | Draft" if locale != "en-IN" else "")
+    desc = "Understand common video-processing terms with dictionary meanings, synonyms, search keys, example phrases and localized terminology."
+    entries = []
+    operation_map = {operation["slug"]: operation for operation in data["operations"]}
+    for key, item in data.get("dictionary", {}).items():
+        localized = item.get("localizedTerms", {})
+        related_links = []
+        for related_slug in item.get("relatedOperationSlugs", []):
+            operation = operation_map.get(related_slug)
+            if operation:
+                display_name = operation.get("locales", {}).get(locale, {}).get("displayName", operation["name"])
+                related_links.append(f'<a href="{e(operation_href(operation, locale))}" data-route>{e(display_name)}</a>')
+        entries.append(
+            f'''<article class="term-card" id="{e(key)}" data-term="{e((item.get('term','') + ' ' + ' '.join(item.get('searchKeys',[])) + ' ' + ' '.join(item.get('synonyms',[]))).lower())}">
+<div class="dictionary-card-head"><h2>{e(item.get('term', key))}</h2></div>
+<p class="part-of-speech">{e(item.get('partOfSpeech',''))}</p><p class="definition">{e(item.get('dictionaryMeaning',''))}</p>
+{field_block('Synonyms', item.get('synonyms', []))}{field_block('Search terms', item.get('searchKeys', []))}
+{field_block('Common phrases', item.get('commonPhrases', []))}{field_block('Localized terms', localized)}
+{field_block('Lexical variants', item.get('lexicalVariants', []))}{field_block('Notes', item.get('notes'))}
+{field_block('Locale note', item.get('localeNote'))}
+<div class="related-tags">{''.join(related_links)}</div>
+{details('Additional dictionary reference', {k:v for k,v in item.items() if k not in ('relatedOperationSlugs',)})}
+</article>'''
+        )
+    body = '<div class="dictionary-toolbar"><label>Search the dictionary <input id="dictionary-filter" type="search" placeholder="Search a term, synonym or phrase"></label><span>' + str(len(entries)) + ' terms</span></div>'
+    body += '<div class="dictionary-grid" id="dictionary-grid">' + ''.join(entries) + '</div>'
+    body += '<p id="dictionary-empty" class="empty-value" hidden>No dictionary terms match your search.</p>'
+    body = page_heading("MEDIA TERMINOLOGY", "Video processing dictionary", "Understand the words used in video workflows, including formats, streams, codecs, timing, picture quality and delivery.") + section(
+        "Definitions and related terminology", body, "Each entry includes meaning, synonyms, search terms and related task guides."
+    )
+    path = routes["dictionary"]
+    canonical = abs_url(base, path)
+    alternates = {loc: abs_url(base, page_routes(loc)["dictionary"]) for loc in LOCALE_NAMES if locale_is_indexable(data, loc)} if base else {}
+    return path, shell(data, locale, path, title, desc, body, canonical, alternates,
+                       breadcrumb_jsonld(base, [("Home", routes["home"]), ("Dictionary", path)]),
+                       {loc: page_routes(loc)["dictionary"] for loc in LOCALE_NAMES})
 def render_research(data, locale, base):
-    r=page_routes(locale); title="SEO Research & Keyword Validation | Visual Perception" + (" | Draft" if locale != "en-IN" else ""); desc="Review the Visual Perception SEO research methodology, keyword validation requirements, source links and metric capture template."
+    r=page_routes(locale); title="Search Research & Keyword Validation | Media Operations Guide" + (" | Draft" if locale != "en-IN" else ""); desc="Review the search research method, keyword validation requirements, source links and metric capture template."
     rm=data.get("researchMethod",{}); sections=[]
     for key,val in rm.items(): sections.append(field_block(key,val))
     sources=[]
@@ -393,7 +497,7 @@ def render_research(data, locale, base):
 
 
 def render_methodology(data, locale, base):
-    r=page_routes(locale); title="Multilingual SEO Standards | Visual Perception" + (" | Draft" if locale != "en-IN" else ""); desc="Implementation guidance for multilingual SEO, locale routing, hreflang, translation workflow, complete operation content sections and publishing safeguards."
+    r=page_routes(locale); title="Multilingual Publishing Standards | Media Operations Guide" + (" | Draft" if locale != "en-IN" else ""); desc="Implementation guidance for multilingual SEO, locale routing, hreflang, translation workflow, complete operation content sections and publishing safeguards."
     content=section("Multilingual SEO configuration",render_value(data.get("multilingualSEO",{})),"The source JSON defines English, Hindi, Telugu and Tamil locale metadata, URL strategy, hreflang guidance, translation workflow and assumptions to avoid.")
     content+=section("Required content template for every operation",render_value(data.get("contentTemplatePerOperation",{})),"These requirements are product content checks, not a claim that search engines will display every element as a rich result.")
     integrity={"schemaVersion":data.get("schemaVersion"),"document":data.get("document"),"importantDataIntegrityNotes":data.get("importantDataIntegrityNotes")}
@@ -407,33 +511,47 @@ def render_methodology(data, locale, base):
 
 
 def render_scenarios(data, locale, base):
-    r=page_routes(locale)
-    title="Video Processing Scenarios | Visual Perception"
-    desc="Browse real-world workflows and natural-language search phrases for 50 video operations. Phrases are editorial candidates, not measured demand."
-    groups={}
-    for op in data.get("operations",[]): groups.setdefault(op.get("category", "Other"), []).append(op)
-    out=[]
+    routes = page_routes(locale)
+    title = "Video Processing Use Cases | Media Operations Guide"
+    desc = "Find video-processing guides through real-world workflows, practical problems and natural-language example searches."
+    groups = {}
+    for operation in data.get("operations", []):
+        groups.setdefault(operation.get("category", "Other"), []).append(operation)
+    sections = []
     for category, operations in groups.items():
-        cards=[]
-        for op in operations:
-            scenario_groups=op.get("seo",{}).get("realWorldScenarioKeywords",{}).get("groups",[])
-            samples=[]
+        cards = []
+        for operation in operations:
+            scenario_groups = operation.get("seo", {}).get("realWorldScenarioKeywords", {}).get("groups", [])
+            samples = []
             for group in scenario_groups[:2]:
-                q=group.get("searchPhrases",[{}])[0].get("query","") if group.get("searchPhrases") else ""
-                if q: samples.append('<li>'+e(q)+'</li>')
-            cards.append('<article class="scenario-index-card"><div><span class="card-id">'+e(op["id"])+'</span><span class="scenario-count">12 query candidates</span></div><h3><a href="'+e(operation_href(op,locale))+'" data-route>'+e(op.get("locales",{}).get(locale,{}).get("displayName",op["name"]))+'</a></h3><ul>'+''.join(samples)+'</ul><a class="text-link" href="'+e(operation_href(op,locale))+'#real-world-scenarios" data-route>View all four scenarios and 12 phrases →</a></article>')
-        out.append('<section class="scenario-category"><div class="category-title"><h2>'+e(category)+'</h2><span>'+str(len(operations))+' operations</span></div><div class="scenario-index-grid">'+''.join(cards)+'</div></section>')
-    content=page_heading("SCENARIO EXPLORER", "Find an operation through a real-world video problem", "Explore 600 use-case-based search phrase candidates across the 50 recorded-video operations. Each phrase links to a page explaining when the operation is relevant and where its technical boundaries apply.")
-    content+='<div class="site-scope-note"><strong>These are authored scenario examples.</strong><span>They are not live search queries, keyword-volume statistics or evidence that the corresponding processing capability is currently available in the application.</span></div>'
-    content+=''.join(out)
-    canon=abs_url(base,r["scenarios"]); alternates={loc:abs_url(base,page_routes(loc)["scenarios"]) for loc in LOCALE_NAMES if locale_is_indexable(data,loc)} if base else {}
-    return r["scenarios"],shell(data,locale,r["scenarios"],title,desc,content,canon,alternates,breadcrumb_jsonld(base,[("Home",r["home"]),("Scenarios",r["scenarios"])]),{loc:page_routes(loc)["scenarios"] for loc in LOCALE_NAMES})
-
-
+                phrases = group.get("searchPhrases", [])
+                query = phrases[0].get("query", "") if phrases else ""
+                if query:
+                    samples.append('<li>' + e(query) + '</li>')
+            display_name = operation.get("locales", {}).get(locale, {}).get("displayName", operation["name"])
+            cards.append(
+                '<article class="scenario-index-card"><div><span class="scenario-count">Practical examples</span></div>'
+                '<h3><a href="' + e(operation_href(operation, locale)) + '" data-route>' + e(display_name) + '</a></h3>'
+                '<ul>' + ''.join(samples) + '</ul>'
+                '<a class="text-link" href="' + e(operation_href(operation, locale)) + '#real-world-scenarios" data-route>Explore scenarios and examples →</a></article>'
+            )
+        sections.append(
+            '<section class="scenario-category"><div class="category-title"><h2>' + e(category) + '</h2><span>' + str(len(operations)) + ' guides</span></div>'
+            '<div class="scenario-index-grid">' + ''.join(cards) + '</div></section>'
+        )
+    content = page_heading("USE-CASE EXPLORER", "Find a guide through a real-world media problem",
+                           "Start with a situation or question. Explore practical workflows and find the video-processing task most closely related to it.")
+    content += '<div class="site-scope-note"><strong>About these examples</strong><span>Search phrases are editorial examples written to describe practical situations. They are not actual search logs, measured keyword demand or proof that a processing service is available.</span></div>'
+    content += ''.join(sections)
+    canonical = abs_url(base, routes["scenarios"])
+    alternates = {loc: abs_url(base, page_routes(loc)["scenarios"]) for loc in LOCALE_NAMES if locale_is_indexable(data, loc)} if base else {}
+    return routes["scenarios"], shell(data, locale, routes["scenarios"], title, desc, content, canonical, alternates,
+                                      breadcrumb_jsonld(base, [("Home", routes["home"]), ("Use cases", routes["scenarios"])]),
+                                      {loc: page_routes(loc)["scenarios"] for loc in LOCALE_NAMES})
 def render_measurement(data, locale, base):
     r=page_routes(locale)
-    title="Website & Search Traffic Measurement | Visual Perception"
-    desc="A transparent measurement guide for Visual Perception: Google Search Console, GitHub repository traffic and optional consent-based Google Analytics."
+    title="Website & Search Traffic Measurement | Media Operations Guide"
+    desc="A transparent measurement guide for search impressions, search clicks, repository traffic and optional consent-based website analytics."
     content=page_heading("MEASUREMENT & EVIDENCE", "Measure our own search and visitor results", "Use our deployed website's own data to learn which pages are discovered, which search queries earn clicks and what visitors explore. Do not substitute external keyword-volume estimates for actual results.")
     content+='<div class="measurement-grid">'
     content+='<article class="measurement-card"><span class="measurement-label">ORGANIC SEARCH</span><h2>Google Search Console</h2><p>Use this to see actual queries that showed the site in Google Search, impressions, clicks, click-through rate, average position, indexed URLs, country and device dimensions.</p><ul><li>Verify the exact deployed property.</li><li>Submit the generated sitemap.</li><li>Review Performance → Search results → Queries and Pages.</li><li>Inspect indexing and crawl issues before interpreting low traffic.</li></ul><a class="button primary" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Open Search Console ↗</a></article>'
@@ -447,23 +565,41 @@ def render_measurement(data, locale, base):
 
 
 def render_about(data, locale, base):
-    r=page_routes(locale)
-    title="About Visual Perception | Video Operations Catalogue"
-    desc="Understand the scope, editorial principles, operation source, technical boundaries and update policy behind the Visual Perception media-processing reference."
-    site=data.get("siteExperience",{})
-    content=page_heading("ABOUT THE CATALOGUE", "A practical reference for recorded-video operations", "Visual Perception organises common recorded-video processing capabilities into a documented catalogue so product teams, developers and media users can understand the task, terminology, prerequisites and limits.")
-    content+=section("What this website is",'<div class="about-panel"><p>'+e(site.get("sitePurpose", ""))+'</p><p><strong>Important:</strong> this site is informational. It does not currently accept uploads or execute video processing.</p></div>')
-    content+=section("Scope of the 50 operations",'<div class="highlight-list"><div><strong>VID-001 to VID-050</strong><span>Recorded-video processing catalogue.</span></div><div><strong>Not the same as AI inference</strong><span>Object detection, speech recognition, semantic understanding and model inference are separate capabilities.</span></div><div><strong>Not the same as live capture</strong><span>Live CCTV ingestion, recording orchestration and alerting are separate product workflows.</span></div><div><strong>Originals and outputs</strong><span>Feature descriptions should explain source preservation, output behaviour and verifiable limitations.</span></div></div>')
-    content+=section("Editorial and evidence policy",'<div class="measurement-rules"><p>Operation names and IDs are preserved from the original 50-operation catalogue.</p><p>Scenario phrase candidates are authored from plausible operational workflows. They are not claimed to be actual user queries, measured demand or search volume.</p><p>External documentation is used to verify technical definitions and platform guidance; external SEO metric estimates are not copied into this catalogue as facts.</p><p>Every product capability, supported format, size limit, processing time, privacy property and quality claim must be confirmed against the shipped implementation before publication.</p><p>Machine-draft translations remain out of the index until a native-language and technical review is completed.</p></div>')
-    content+=section("How to suggest a correction",'<p>Use the repository issue tracker or pull-request workflow to propose a correction to an operation definition, technical boundary, search phrase or translation. Include the affected VID identifier, the current wording, the proposed wording and a supporting technical reference or reproducible example.</p><a class="button primary" href="https://github.com/open-knowledge-tools/keywords-seo/issues" target="_blank" rel="noopener noreferrer">Open repository issues ↗</a>')
-    canon=abs_url(base,r["about"]); alternates={loc:abs_url(base,page_routes(loc)["about"]) for loc in LOCALE_NAMES if locale_is_indexable(data,loc)} if base else {}
-    return r["about"],shell(data,locale,r["about"],title,desc,content,canon,alternates,breadcrumb_jsonld(base,[("Home",r["home"]),("About",r["about"])]),{loc:page_routes(loc)["about"] for loc in LOCALE_NAMES})
-
-
+    routes = page_routes(locale)
+    title = "About This Media Guide | Scope and Editorial Standards"
+    desc = "Learn what this media-processing reference covers, how its task guides are reviewed and what the site does not provide."
+    site = data.get("siteExperience", {})
+    content = page_heading(
+        "ABOUT THIS GUIDE",
+        "A practical reference for video-processing work",
+        "This independent guide explains common recorded-video tasks so media users, developers and teams can understand the purpose of an operation, the situations where it helps and the decisions that affect a workflow."
+    )
+    content += section("What this website provides",
+        '<div class="about-panel"><p>' + e(site.get("sitePurpose", "")) + '</p>'
+        '<p><strong>What it does not do:</strong> this site does not accept media uploads or execute video processing. It provides explanations, terminology, use cases and workflow guidance.</p></div>')
+    content += section("What the guide covers",
+        '<div class="highlight-list"><div><strong>Common video-processing tasks</strong><span>File inspection, conversion, trimming, enhancement, audio handling, quality checks and delivery.</span></div>'
+        '<div><strong>Related but separate capabilities</strong><span>AI inference, object detection, speech recognition and semantic understanding require separate models and services.</span></div>'
+        '<div><strong>Live video and recording</strong><span>Live CCTV ingestion, continuous recording, event monitoring and alerting are different workflows from processing an existing video file.</span></div>'
+        '<div><strong>Originals and outputs</strong><span>Guides should explain whether a workflow copies, remuxes, transcodes or otherwise transforms source media.</span></div></div>')
+    content += section("Editorial and evidence policy",
+        '<div class="measurement-rules"><p><strong>Clear technical boundaries.</strong> Similar terms are explained separately where their meanings differ.</p>'
+        '<p><strong>Honest search examples.</strong> Scenario phrases are authored examples, not observed user queries, search volume or proof of demand.</p>'
+        '<p><strong>Evidence-based claims.</strong> Supported formats, file limits, speed, quality, privacy and device claims must be checked against the software or service being described.</p>'
+        '<p><strong>Language review.</strong> Localized content remains a draft until it has been reviewed by a fluent editor with relevant technical knowledge.</p>'
+        '<p><strong>Current reference date.</strong> Each generated edition shows when its pages were last built. This date indicates a site build, not live verification of every external product or service.</p></div>')
+    content += section("Suggest a correction",
+        '<p>Use the public issue tracker to suggest a correction to a task definition, technical explanation, search example or translation. Include the affected page, current wording, proposed wording and a technical reference where available.</p>'
+        '<a class="button primary" href="https://github.com/open-knowledge-tools/keywords-seo/issues" target="_blank" rel="noopener noreferrer">Suggest an editorial correction ↗</a>')
+    canonical = abs_url(base, routes["about"])
+    alternates = {loc: abs_url(base, page_routes(loc)["about"]) for loc in LOCALE_NAMES if locale_is_indexable(data, loc)} if base else {}
+    return routes["about"], shell(data, locale, routes["about"], title, desc, content, canonical, alternates,
+                                  breadcrumb_jsonld(base, [("Home", routes["home"]), ("About", routes["about"])]),
+                                  {loc: page_routes(loc)["about"] for loc in LOCALE_NAMES})
 def render_privacy(data, locale, base):
     r=page_routes(locale)
-    title="Privacy & Optional Analytics | Visual Perception"
-    desc="Read how the Visual Perception static reference site handles local search, optional analytics consent and external measurement services."
+    title="Privacy & Optional Analytics | Media Operations Guide"
+    desc="Read how this independent reference site handles local search, optional analytics consent and external measurement services."
     content=page_heading("PRIVACY & ANALYTICS", "Privacy and measurement choices", "This static reference site is designed to work without visitor analytics being enabled. Optional analytics must be configured by the site owner and accepted by the visitor before the analytics tag loads.")
     content+=section("What the site does by default", """<ul class="value-list"><li>The operation search runs in the visitor's browser using the published JSON catalogue.</li><li>The site does not provide a video upload or file-processing feature.</li><li>No analytics Measurement ID is bundled by default.</li><li>No analytics tag is loaded unless the site owner configures a valid ID and the visitor accepts optional analytics.</li></ul>""")
     content+=section("Optional analytics",'<p>If the site owner configures a Google Analytics 4 Measurement ID in <code>site-config.js</code>, the site presents an optional consent prompt. If the visitor declines, the analytics script is not loaded. If the visitor accepts, configured page-view events may be sent to Google Analytics. Review the applicable Google policies and local legal requirements before enabling this feature.</p><p><button type="button" class="button secondary" id="analytics-preferences">Review analytics preference</button></p>')
@@ -517,16 +653,22 @@ def main():
     SITE_BASE_URL = canonical_base
     out=Path(args.output).resolve(); out.mkdir(parents=True,exist_ok=True)
     data=json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    public_source_text = json.dumps(data, ensure_ascii=False)
+    if re.search(r"VID-\d{3}", public_source_text, flags=re.I) or "relatedOperationIds" in public_source_text:
+        raise SystemExit("Public content must not contain internal operation identifiers or identifier relationships")
     ops=data.get("operations",[]); dictionary=data.get("dictionary",{})
     if len(ops)!=50: raise SystemExit(f"Expected 50 operations; found {len(ops)}")
-    ids=[o.get("id") for o in ops]
-    if len(set(ids))!=50 or any(not x for x in ids): raise SystemExit("Operation IDs must be 50 unique, non-empty values")
+    slugs=[o.get("slug") for o in ops]
+    if len(set(slugs)) != 50 or any(not slug for slug in slugs):
+        raise SystemExit("Expected 50 unique, non-empty operation slugs")
+    if any("id" in op or "relatedOperationIds" in op for op in ops):
+        raise SystemExit("Internal operation identifiers must not appear in the public content source")
     if len(dictionary)!=127: raise SystemExit(f"Expected 127 dictionary entries; found {len(dictionary)}")
     phrase_total = 0
     all_scenario_phrases = []
     for op in ops:
         for locale in LOCALE_NAMES:
-            if locale not in op.get("locales",{}): raise SystemExit(f"Missing {locale} locale data on {op.get('id')}")
+            if locale not in op.get("locales",{}): raise SystemExit(f"Missing {locale} locale data on {op.get('slug')}")
         groups = op.get("seo",{}).get("realWorldScenarioKeywords",{}).get("groups",[])
         counts = [len(g.get("searchPhrases",[])) for g in groups]
         if len(groups) != 4 or counts != [3,3,3,3]:
@@ -544,7 +686,10 @@ def main():
     if assets_src.exists() and assets_src.resolve() != assets_dest.resolve():
         shutil.copytree(assets_src,assets_dest,dirs_exist_ok=True)
     data_dest=out/"data"/"seo-data.json"; data_dest.parent.mkdir(parents=True,exist_ok=True)
-    if DATA_PATH.resolve() != data_dest.resolve(): shutil.copy2(DATA_PATH,data_dest)
+    data_dest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
+    bing_auth = ROOT / "BingSiteAuth.xml"
+    if bing_auth.exists() and bing_auth.resolve() != (out / "BingSiteAuth.xml").resolve():
+        shutil.copy2(bing_auth, out / "BingSiteAuth.xml")
     generated=[]
     # Homepage and auxiliary section pages for every locale.
     for locale in LOCALE_NAMES:
@@ -566,8 +711,8 @@ def main():
     (out/"index.html").write_text(prefix_html_paths(en_home),encoding="utf-8")
     # GitHub Pages custom 404 page with helpful internal destinations.
     err_content = page_heading("PAGE NOT FOUND", "We could not find that page", "The address may have changed or the link may be incomplete. Search the operation catalogue or return to the homepage.")
-    err_content += '<div class="quick-grid"><a class="quick-card" href="/operations/" data-route><strong>Browse all 50 operations</strong><span>Find an operation by name, category or VID identifier.</span><b>Explore operations →</b></a><a class="quick-card" href="/scenarios/" data-route><strong>Browse real-world scenarios</strong><span>Start with a video problem and find a related operation.</span><b>Explore scenarios →</b></a></div>'
-    err_doc = shell(data,"en-IN","/404.html","Page not found | Visual Perception","The requested page was not found. Browse the 50 video-processing operations or the scenario explorer.",err_content,None,{}, {"@context":"https://schema.org","@type":"WebPage"},{loc:page_routes(loc)["home"] for loc in LOCALE_NAMES})
+    err_content += '<div class="quick-grid"><a class="quick-card" href="/operations/" data-route><strong>Browse all video tasks</strong><span>Find a task by name, category or use case.</span><b>Explore operations →</b></a><a class="quick-card" href="/scenarios/" data-route><strong>Browse real-world scenarios</strong><span>Start with a video problem and find a related operation.</span><b>Explore scenarios →</b></a></div>'
+    err_doc = shell(data,"en-IN","/404.html","Page not found | Media Operations Guide","The requested page was not found. Browse the video task library or explore practical use cases.",err_content,None,{}, {"@context":"https://schema.org","@type":"WebPage"},{loc:page_routes(loc)["home"] for loc in LOCALE_NAMES})
     err_doc = err_doc.replace('<meta name="robots" content="index,follow">','<meta name="robots" content="noindex,follow">')
     (out/"404.html").write_text(prefix_html_paths(err_doc),encoding="utf-8")
     # A simple robots.txt. Sitemap directive is appended only when base URL is known.
@@ -583,7 +728,7 @@ def main():
                 for op in ops: all_paths.add(operation_href(op,locale))
         urlset=['<?xml version="1.0" encoding="UTF-8"?>','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
         for p in sorted(all_paths):
-            urlset.append('<url><loc>'+html.escape(abs_url(canonical_base,p))+'</loc>')
+            urlset.append('<url><loc>'+html.escape(abs_url(canonical_base,p))+'</loc><lastmod>'+BUILD_TIMESTAMP+'</lastmod>')
             # Add localized alternates when path corresponds to same page type or operation.
             alt_paths=[]
             if p=="/" or p in [page_routes(l)["home"] for l in LOCALE_NAMES]:
