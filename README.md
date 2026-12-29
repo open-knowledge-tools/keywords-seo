@@ -1,4 +1,4 @@
-# Visual Perception — 50 Operations SEO Website
+# Visual Perception — 50 Operations SEO Website add
 
 A static, multilingual catalogue website generated from the supplied `seo-data.json` (schema version 5). It includes pre-rendered HTML pages for every operation and locale, plus client-side navigation, search, dictionary filtering, category filtering and a light/dark theme.
 
