@@ -165,3 +165,9 @@ English (India) is the currently indexable language. Hindi, Telugu and Tamil pag
 - `site-config.js` — optional analytics configuration.
 - `assets/og-image.png` — social-sharing image.
 - `.github/workflows/deploy.yml` — automated GitHub Pages build and deployment.
+
+## Google Tag Manager
+
+The site generator injects the current Google Tag Manager web-container snippet for `GTM-5LW9FQ52` immediately after the opening `<head>` on every generated HTML page. The snippet is maintained in `build_site.py` as `GTM_HEAD_SNIPPET`; do not paste it separately into each generated page.
+
+After deployment, verify the container with Google Tag Assistant. The container snippet only loads GTM; configure and publish the Google tag / GA4 tag inside the GTM workspace to start collecting analytics. This site uses client-side History API navigation, so ensure page views on browser-history changes are enabled in the Google tag (or configure a History Change trigger) to record in-site navigation. Keep `googleAnalyticsMeasurementId` blank in `site-config.js` if GA4 is managed by GTM, otherwise duplicate analytics tracking may occur.

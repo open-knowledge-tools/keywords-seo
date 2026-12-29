@@ -19,6 +19,18 @@ DATA_PATH = ROOT / "data" / "seo-data.json"
 BASE_PATH = ""  # URL prefix for GitHub Project Pages, e.g. "/keywords-seo"
 SITE_BASE_URL = ""  # Absolute deployed site URL including Project Pages subpath
 
+# Google Tag Manager current manual web-container snippet. This is injected
+# exactly once into every generated document, immediately after opening <head>.
+GTM_CONTAINER_ID = "GTM-5LW9FQ52"
+GTM_HEAD_SNIPPET = f'''<!-- Google Tag Manager -->
+<script async src="https://www.googletagmanager.com/gtm.js?id={GTM_CONTAINER_ID}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){{dataLayer.push(arguments);}}
+  gtag('js', new Date());
+</script>
+<!-- End Google Tag Manager -->'''
+
 LOCALE_NAMES = {"en-IN": "English (India)", "hi-IN": "हिन्दी (भारत)", "te-IN": "తెలుగు (భారతదేశం)", "ta-IN": "தமிழ் (இந்தியா)"}
 LOCALE_SLUGS = {"en-IN": "en-in", "hi-IN": "hi-in", "te-IN": "te-in", "ta-IN": "ta-in"}
 
@@ -125,8 +137,6 @@ def locale_is_indexable(data, locale):
 def meta_head(title, description, canonical, alternates, locale, jsonld, noindex=False):
     items = [f'<title>{e(title)}</title>', f'<meta name="description" content="{e(description)}">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
-             '<meta name="viewport" content="width=device-width, initial-scale=1">',
-             '<meta name="google-site-verification" content="qR431AQ9tVQy2STQMf-KujCLFsbnU-Rvvc81vYwxJYg">',
              ('<meta name="robots" content="noindex,follow">' if noindex else '<meta name="robots" content="index,follow">'),
              '<meta charset="utf-8">', '<meta name="theme-color" content="#10213a">',
              f'<meta property="og:type" content="website"><meta property="og:locale" content="{e(locale.replace('-', '_'))}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">',
@@ -187,7 +197,7 @@ def shell(data, locale, path, title, description, content, canonical=None, alter
         og_image = SITE_BASE_URL.rstrip("/") + "/assets/og-image.png"
         head += f'\n<meta property="og:image" content="{e(og_image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(og_image)}">'
     header = shared_header(locale, path, route_map)
-    return f'''<!doctype html><html lang="{e(locale)}"><head>{head}<meta name="vp-base-path" content="{e(BASE_PATH)}"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><meta name="color-scheme" content="light dark"></head><body data-locale="{e(locale)}" data-path="{e(path)}">{header}<main id="page-content" class="page-shell">{content}</main>{footer(data)}<aside id="analytics-consent" class="consent-banner" hidden aria-label="Optional analytics consent"><div><strong>Help us understand site usage</strong><p>Optional analytics can measure page visits and navigation. It stays off unless configured and you choose to allow it. See the <a href="/privacy/" data-route>privacy notice</a>.</p></div><div class="consent-actions"><button type="button" class="button secondary" id="analytics-deny">No thanks</button><button type="button" class="button primary" id="analytics-accept">Allow analytics</button></div></aside><script src="/site-config.js"></script><script src="/app.js" defer></script></body></html>'''
+    return f'''<!doctype html><html lang="{e(locale)}"><head>{GTM_HEAD_SNIPPET}{head}<meta name="vp-base-path" content="{e(BASE_PATH)}"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><meta name="color-scheme" content="light dark"></head><body data-locale="{e(locale)}" data-path="{e(path)}">{header}<main id="page-content" class="page-shell">{content}</main>{footer(data)}<aside id="analytics-consent" class="consent-banner" hidden aria-label="Optional analytics consent"><div><strong>Help us understand site usage</strong><p>Optional analytics can measure page visits and navigation. It stays off unless configured and you choose to allow it. See the <a href="/privacy/" data-route>privacy notice</a>.</p></div><div class="consent-actions"><button type="button" class="button secondary" id="analytics-deny">No thanks</button><button type="button" class="button primary" id="analytics-accept">Allow analytics</button></div></aside><script src="/site-config.js"></script><script src="/app.js" defer></script></body></html>'''
 
 
 def locale_is_indexable_from_operation(op, locale):
@@ -531,7 +541,8 @@ def main():
         src=ROOT/fname
         if src.exists() and src.resolve() != (out/fname).resolve(): shutil.copy2(src,out/fname)
     assets_src=ROOT/"assets"; assets_dest=out/"assets"
-    if assets_src.exists(): shutil.copytree(assets_src,assets_dest,dirs_exist_ok=True)
+    if assets_src.exists() and assets_src.resolve() != assets_dest.resolve():
+        shutil.copytree(assets_src,assets_dest,dirs_exist_ok=True)
     data_dest=out/"data"/"seo-data.json"; data_dest.parent.mkdir(parents=True,exist_ok=True)
     if DATA_PATH.resolve() != data_dest.resolve(): shutil.copy2(DATA_PATH,data_dest)
     generated=[]
