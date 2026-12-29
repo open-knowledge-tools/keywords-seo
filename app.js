@@ -8,6 +8,16 @@
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   let sourceDataPromise;
 
+  // The same build supports domain-root hosting and GitHub Project Pages
+  // (for example /keywords-seo/). The generator writes this value into each page.
+  const BASE_PATH = ($('meta[name="vp-base-path"]')?.content || '').replace(/\/$/, '');
+
+  function withBasePath(path) {
+    if (!path || typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return path;
+    if (!BASE_PATH || path === BASE_PATH || path.startsWith(BASE_PATH + '/')) return path;
+    return BASE_PATH + path;
+  }
+
   function currentLocale() {
     return document.body?.dataset.locale || 'en-IN';
   }
@@ -99,7 +109,7 @@
 
   function loadData() {
     if (!sourceDataPromise) {
-      sourceDataPromise = fetch('/data/seo-data.json', { cache: 'force-cache' }).then(response => {
+      sourceDataPromise = fetch(withBasePath('/data/seo-data.json'), { cache: 'force-cache' }).then(response => {
         if (!response.ok) throw new Error('Could not load SEO data');
         return response.json();
       });
@@ -124,12 +134,12 @@
   }
 
   function operationUrl(operation, locale) {
-    return operation.locales?.[locale]?.url || operation.locales?.['en-IN']?.url || `/en-in/tools/video/${operation.slug}/`;
+    return withBasePath(operation.locales?.[locale]?.url || operation.locales?.['en-IN']?.url || `/en-in/tools/video/${operation.slug}/`);
   }
 
   function dictionaryUrl(locale, key) {
     const prefix = locale === 'en-IN' ? '' : `/${locale.toLowerCase()}`;
-    return `${prefix}/dictionary/#${encodeURIComponent(key)}`;
+    return withBasePath(`${prefix}/dictionary/`) + `#${encodeURIComponent(key)}`;
   }
 
   let searchTimer;

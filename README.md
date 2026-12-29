@@ -1,4 +1,4 @@
-# Visual Perception — 50 Operations SEO Website add
+# Visual Perception — 50 Operations SEO Website
 
 A static, multilingual catalogue website generated from the supplied `seo-data.json` (schema version 5). It includes pre-rendered HTML pages for every operation and locale, plus client-side navigation, search, dictionary filtering, category filtering and a light/dark theme.
 
@@ -125,43 +125,64 @@ After native-language and technical review, update the relevant `translationStat
 7. Validate BreadcrumbList structured data and rendered HTML. Do not add structured data for features, ratings, pricing or review claims that are not genuinely present.
 8. Import dated country/language keyword metrics from the chosen SEO tool. Preserve source, database, date checked, match type and nulls for unavailable values.
 
-## Deploy to GitHub Pages (recommended: GitHub user site)
+## Deploy to GitHub Pages (Project Pages and User Pages supported)
 
-This project currently emits domain-root URLs such as `/styles.css`, `/app.js` and `/operations/`. For the included workflow, create a GitHub **user-site repository** named exactly `<YOUR-GITHUB-USERNAME>.github.io`. This gives the site a domain-root URL, `https://<YOUR-GITHUB-USERNAME>.github.io/`, which matches the generated routes.
+The GitHub Actions workflow detects the repository type automatically:
 
-1. Create a new GitHub repository named exactly `<YOUR-GITHUB-USERNAME>.github.io` (replace the placeholder with your GitHub account username).
-2. Extract this project ZIP and open a terminal in the extracted `vp_seo_site` folder.
-3. Run the site locally first using the commands in Quick start (`py -m http.server 8000` on Windows, then open `http://localhost:8000/`).
-4. Initialize Git, commit the files and push the `main` branch. The `.github/workflows/deploy.yml` workflow is already included and builds the HTML into `_site` with the correct root-domain canonical URLs and sitemap.
-5. In GitHub, open the repository's **Settings → Pages**. Under **Build and deployment → Source**, select **GitHub Actions**.
-6. Open the **Actions** tab and watch **Build and deploy Visual Perception SEO site**. When it completes successfully, open `https://<YOUR-GITHUB-USERNAME>.github.io/`.
-7. Future pushes to `main` automatically rebuild and redeploy the site. You can also run the workflow manually from the Actions tab.
+- **Project Pages** repository such as `open-knowledge-tools/keywords-seo`: automatically builds URLs with `/keywords-seo/` as the base path.
+- **User Pages** repository such as `open-knowledge-tools/open-knowledge-tools.github.io`: automatically uses the domain root with no repository subpath.
 
-### Windows PowerShell commands
+The current deployment target from the provided URL is:
 
-Run these commands from the extracted project folder after creating the empty GitHub repository (replace the URL):
+`https://open-knowledge-tools.github.io/keywords-seo/`
+
+### One-time GitHub configuration
+
+1. Push this project to the existing repository `open-knowledge-tools/keywords-seo` on the `main` branch.
+2. Open the repository's **Settings → Pages**.
+3. Under **Build and deployment → Source**, select **GitHub Actions**.
+4. Open the **Actions** tab and run or monitor **Build and deploy Visual Perception SEO site**.
+5. After the workflow succeeds, open `https://open-knowledge-tools.github.io/keywords-seo/`.
+
+The workflow reads the repository name from GitHub's environment. It derives `/keywords-seo` for a project repository and no prefix for a user-site repository. You do not have to hardcode the repository name in the workflow.
+
+### Windows commands to update the existing repository
+
+Extract the ZIP, open PowerShell in the `vp_seo_site` folder, then run:
 
 ```powershell
-git init
-git branch -M main
+git status
 git add .
-git commit -m "Add Visual Perception SEO website"
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-USERNAME.github.io.git
-git push -u origin main
+git commit -m "Fix GitHub Pages project base path"
+git push origin main
 ```
 
-If Git says `remote origin already exists`, use `git remote set-url origin https://github.com/YOUR-USERNAME/YOUR-USERNAME.github.io.git` instead of `git remote add origin ...`.
-
-### Important: ordinary project repositories use a subpath
-
-A repository named `vp-seo-website` normally publishes at `https://<username>.github.io/vp-seo-website/`. The current generator is configured for domain-root hosting and its root-relative links will not work correctly at that subpath without a base-path update. Do not use the included user-site workflow unchanged for an ordinary project repository. Use the user-site repository name above, configure a custom domain at the domain root, or first adapt the generator and runtime URLs for the repository subpath.
-
-### Local build with your real GitHub user-site URL
-
-You can also generate the production files locally before pushing:
+If you extracted the corrected package into a new folder rather than updating your existing Git working copy, copy the new files over the repository's working folder first. Preserve `.git` so the existing remote and branch configuration remain intact. If this is a fresh local checkout, clone the existing repository first:
 
 ```powershell
-py build_site.py --base-url https://YOUR-USERNAME.github.io --output _site
+git clone https://github.com/open-knowledge-tools/keywords-seo.git
 ```
 
-The GitHub Actions workflow performs this build automatically, so the local production build is optional.
+Then replace its tracked website source files with the corrected package contents and commit/push.
+
+### Local testing with the GitHub Project Pages path
+
+The default local preview runs at the root (`http://localhost:8000/`). To test the exact `/keywords-seo/` path locally, generate to `_site`, copy the build into a subfolder, then serve the preview root:
+
+```powershell
+py build_site.py --base-url https://open-knowledge-tools.github.io --base-path /keywords-seo --output _site
+New-Item -ItemType Directory -Force _preview/keywords-seo | Out-Null
+Copy-Item _site/* _preview/keywords-seo/ -Recurse -Force
+py -m http.server 8000 --directory _preview
+```
+
+Open `http://localhost:8000/keywords-seo/`.
+
+### SEO URLs on Project Pages
+
+For the current project deployment, generated canonical URLs, hreflang alternates and sitemap entries include the repository subpath. The sitemap will be:
+
+`https://open-knowledge-tools.github.io/keywords-seo/sitemap.xml`
+
+The workflow writes the correct `Sitemap:` directive into the deployed `robots.txt`. Verify the deployed sitemap and canonical URLs after Actions completes.
+

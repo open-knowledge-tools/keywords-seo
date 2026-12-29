@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "seo-data.json"
+BASE_PATH = ""  # URL prefix for GitHub Project Pages, e.g. "/keywords-seo"
 
 LOCALE_NAMES = {"en-IN": "English (India)", "hi-IN": "हिन्दी (भारत)", "te-IN": "తెలుగు (భారతదేశం)", "ta-IN": "தமிழ் (இந்தியா)"}
 LOCALE_SLUGS = {"en-IN": "en-in", "hi-IN": "hi-in", "te-IN": "te-in", "ta-IN": "ta-in"}
@@ -175,7 +176,7 @@ def shell(data, locale, path, title, description, content, canonical=None, alter
     jsonld = jsonld or {"@context":"https://schema.org","@type":"WebPage"}
     head = meta_head(title, description, canonical, alternates, locale, jsonld, noindex=not locale_is_indexable(data, locale))
     header = shared_header(locale, path, route_map)
-    return f'''<!doctype html><html lang="{e(locale)}"><head>{head}<link rel="stylesheet" href="/styles.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b65d8'/%3E%3Ctext x='50%25' y='56%25' font-size='25' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EVP%3C/text%3E%3C/svg%3E"></head><body data-locale="{e(locale)}" data-path="{e(path)}">{header}<main id="page-content" class="page-shell">{content}</main>{footer(data)}<script src="/app.js" defer></script></body></html>'''
+    return f'''<!doctype html><html lang="{e(locale)}"><head>{head}<meta name="vp-base-path" content="{e(BASE_PATH)}"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b65d8'/%3E%3Ctext x='50%25' y='56%25' font-size='25' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EVP%3C/text%3E%3C/svg%3E"></head><body data-locale="{e(locale)}" data-path="{e(path)}">{header}<main id="page-content" class="page-shell">{content}</main>{footer(data)}<script src="/app.js" defer></script></body></html>'''
 
 
 def locale_is_indexable_from_operation(op, locale):
@@ -356,16 +357,29 @@ def render_methodology(data, locale, base):
     return path,shell(data,locale,path,title,desc,content,canon,alternates,breadcrumb_jsonld(base,[("Home",r["home"]),("Methodology",path)]),{loc:page_routes(loc)["methodology"] for loc in LOCALE_NAMES})
 
 
+def prefix_html_paths(content: str) -> str:
+    """Prefix root-relative internal URLs for GitHub Project Pages subpaths."""
+    if not BASE_PATH:
+        return content
+    # Prefix internal href/src/value attributes only. This covers navigation,
+    # static assets, JSON download, and the language selector; external URLs
+    # (https://...), protocol-relative URLs (//...) and fragment-only links
+    # remain untouched.
+    pattern = re.compile(r"((?:href|src|value)=[\"'])/(?!/)")
+    return pattern.sub(lambda match: match.group(1) + BASE_PATH + "/", content)
+
+
 def write_page(out, path, content):
     path=slugify_path(path)
     target=out / path.lstrip("/") / "index.html"
     target.parent.mkdir(parents=True,exist_ok=True)
-    target.write_text(content,encoding="utf-8")
+    target.write_text(prefix_html_paths(content),encoding="utf-8")
 
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--base-url",default="",help="Production origin, e.g. https://www.example.com")
+    ap.add_argument("--base-url",default="",help="Production origin, e.g. https://username.github.io")
+    ap.add_argument("--base-path",default="",help="URL subpath for project hosting, e.g. /keywords-seo; leave empty for domain-root hosting")
     ap.add_argument("--output",default=str(ROOT),help="Output directory (default: project root)")
     args=ap.parse_args()
     base=args.base_url.strip().rstrip("/")
@@ -373,6 +387,17 @@ def main():
         u=urlparse(base)
         if u.scheme not in ("http","https") or not u.netloc: raise SystemExit("--base-url must be an absolute http(s) origin")
         if u.path not in ("", "/"): raise SystemExit("--base-url must be an origin without a subdirectory")
+    global BASE_PATH
+    BASE_PATH=args.base_path.strip()
+    if BASE_PATH in ("", "/"):
+        BASE_PATH=""
+    else:
+        if not BASE_PATH.startswith("/"):
+            BASE_PATH="/"+BASE_PATH
+        BASE_PATH=BASE_PATH.rstrip("/")
+        if "//" in BASE_PATH or any(part in (".", "..") for part in BASE_PATH.split("/")) or "?" in BASE_PATH or "#" in BASE_PATH:
+            raise SystemExit("--base-path must be a simple URL path such as /keywords-seo")
+    canonical_base = base + BASE_PATH if base else ""
     out=Path(args.output).resolve(); out.mkdir(parents=True,exist_ok=True)
     data=json.loads(DATA_PATH.read_text(encoding="utf-8"))
     ops=data.get("operations",[]); dictionary=data.get("dictionary",{})
@@ -392,24 +417,24 @@ def main():
     generated=[]
     # Homepage and auxiliary section pages for every locale.
     for locale in LOCALE_NAMES:
-        generated.append(render_home(data,locale,base))
-        generated.append(render_operations_index(data,locale,base))
-        generated.append(render_dictionary(data,locale,base))
-        generated.append(render_research(data,locale,base))
-        generated.append(render_methodology(data,locale,base))
-        for op in ops: generated.append(render_operation(op,data,locale,base))
+        generated.append(render_home(data,locale,canonical_base))
+        generated.append(render_operations_index(data,locale,canonical_base))
+        generated.append(render_dictionary(data,locale,canonical_base))
+        generated.append(render_research(data,locale,canonical_base))
+        generated.append(render_methodology(data,locale,canonical_base))
+        for op in ops: generated.append(render_operation(op,data,locale,canonical_base))
     # Canonical default home at root.
     for path,html_doc in generated:
         write_page(out,path,html_doc)
     # root index is the English (India) landing page.
     en_home=next(doc for path,doc in generated if path=="/")
-    (out/"index.html").write_text(en_home,encoding="utf-8")
+    (out/"index.html").write_text(prefix_html_paths(en_home),encoding="utf-8")
     # A simple robots.txt. Sitemap directive is appended only when base URL is known.
     robots="User-agent: *\nAllow: /\n"
-    if base: robots += f"Sitemap: {base}/sitemap.xml\n"
+    if canonical_base: robots += f"Sitemap: {canonical_base}/sitemap.xml\n"
     (out/"robots.txt").write_text(robots,encoding="utf-8")
     # Sitemap: only absolute production URLs may be submitted.
-    if base:
+    if canonical_base:
         all_paths={"/"}
         for locale in LOCALE_NAMES:
             if locale_is_indexable(data, locale):
@@ -417,7 +442,7 @@ def main():
                 for op in ops: all_paths.add(operation_href(op,locale))
         urlset=['<?xml version="1.0" encoding="UTF-8"?>','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
         for p in sorted(all_paths):
-            urlset.append('<url><loc>'+html.escape(abs_url(base,p))+'</loc>')
+            urlset.append('<url><loc>'+html.escape(abs_url(canonical_base,p))+'</loc>')
             # Add localized alternates when path corresponds to same page type or operation.
             alt_paths=[]
             if p=="/" or p in [page_routes(l)["home"] for l in LOCALE_NAMES]:
@@ -433,13 +458,13 @@ def main():
                     if p in [operation_href(op,l) for l in LOCALE_NAMES]:
                         alt_paths=[(l,operation_href(op,l)) for l in LOCALE_NAMES if locale_is_indexable(data,l)]; break
             for lang,apath in alt_paths:
-                urlset.append('<xhtml:link rel="alternate" hreflang="'+html.escape(lang)+'" href="'+html.escape(abs_url(base,apath))+'" />')
+                urlset.append('<xhtml:link rel="alternate" hreflang="'+html.escape(lang)+'" href="'+html.escape(abs_url(canonical_base,apath))+'" />')
             urlset.append('</url>')
         urlset.append('</urlset>')
         (out/"sitemap.xml").write_text('\n'.join(urlset),encoding="utf-8")
     else:
         # Do not invent a canonical domain; preserve a deployment template.
         (out/"SITEMAP-SETUP.txt").write_text("Run: python build_site.py --base-url https://www.your-production-domain.com\nThis generates absolute canonical URLs, hreflang links and sitemap.xml. Replace the example with your real production origin.\n",encoding="utf-8")
-    print(json.dumps({"output":str(out),"operations":len(ops),"dictionaryEntries":len(dictionary),"locales":len(LOCALE_NAMES),"operationPages":len(ops)*len(LOCALE_NAMES),"allGeneratedPages":len(generated),"baseUrlConfigured":bool(base),"sitemapGenerated":bool(base)},indent=2))
+    print(json.dumps({"output":str(out),"operations":len(ops),"dictionaryEntries":len(dictionary),"locales":len(LOCALE_NAMES),"operationPages":len(ops)*len(LOCALE_NAMES),"allGeneratedPages":len(generated),"baseUrlConfigured":bool(base),"basePath":BASE_PATH,"canonicalBase":canonical_base,"sitemapGenerated":bool(canonical_base)},indent=2))
 
 if __name__=="__main__": main()

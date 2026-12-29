@@ -1,4 +1,6 @@
-# Generated deployment output
-_site/
 __pycache__/
 *.py[cod]
+_site/
+_preview/
+.DS_Store
+Thumbs.db

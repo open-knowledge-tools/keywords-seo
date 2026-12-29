@@ -30,12 +30,24 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Determine GitHub Pages base path
+        id: site
+        shell: bash
+        run: |
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          if [[ "$REPO_NAME" == "${GITHUB_REPOSITORY_OWNER}.github.io" ]]; then
+            echo "base_path=" >> "$GITHUB_OUTPUT"
+          else
+            echo "base_path=/$REPO_NAME" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build static pages and SEO metadata
         env:
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
           python build_site.py \
             --base-url "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
+            --base-path "${{ steps.site.outputs.base_path }}" \
             --output _site
           touch _site/.nojekyll
 
