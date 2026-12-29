@@ -125,6 +125,8 @@ def locale_is_indexable(data, locale):
 def meta_head(title, description, canonical, alternates, locale, jsonld, noindex=False):
     items = [f'<title>{e(title)}</title>', f'<meta name="description" content="{e(description)}">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             '<meta name="google-site-verification" content="qR431AQ9tVQy2STQMf-KujCLFsbnU-Rvvc81vYwxJYg">',
              ('<meta name="robots" content="noindex,follow">' if noindex else '<meta name="robots" content="index,follow">'),
              '<meta charset="utf-8">', '<meta name="theme-color" content="#10213a">',
              f'<meta property="og:type" content="website"><meta property="og:locale" content="{e(locale.replace('-', '_'))}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">',
